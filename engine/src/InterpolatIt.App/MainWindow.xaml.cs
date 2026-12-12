@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 using AIVideoFrameGeneration;
 using InterpolatIt.Core;
@@ -26,14 +25,14 @@ public partial class MainWindow : Window
 
     private sealed record GpuChoice(GpuInfo? Info, bool Automatic)
     {
-        public string Label => Info is null ? "No graphics card found" : Automatic ? $"Automatic ({Info.Name.Replace("NVIDIA ", "")})" : Info.Name;
+        public string Label => Info is null ? Loc.T("gpu.none") : Automatic ? Loc.T("gpu.automatic", Info.Name.Replace("NVIDIA ", "")) : Info.Name;
     }
 
     /// <summary>An output cadence: the display's own rate, the source times the multiplier, or a fixed rate.</summary>
     private sealed record CadenceChoice(int? Fps, bool Display = false, int DisplayHz = 0)
     {
-        public string Label => Display ? DisplayHz > 0 ? $"Match display ({DisplayHz} Hz)" : "Match display"
-            : Fps is int value ? $"{value} FPS" : "Source × multiplier";
+        public string Label => Display ? DisplayHz > 0 ? Loc.T("cadence.displayHz", DisplayHz) : Loc.T("cadence.display")
+            : Fps is int value ? Loc.T("cadence.fps", value) : Loc.T("cadence.multiplier");
 
         public string Key => Display ? "display" : Fps is null ? "multiplier" : "fixed";
     }
@@ -58,6 +57,8 @@ public partial class MainWindow : Window
     private bool _ready;
     private bool _closing;
     private bool _allowClose;
+    private bool _hotkeyInUse, _controlsActive, _controlsBusy;
+    private Func<string> _idleDetail = () => Loc.T("idle.select");
     private int _sessionNumber;
     private nint _activeWindow;
     private CancellationTokenSource? _install;
@@ -74,6 +75,13 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _settings = _startup.NoSettings ? new Settings() : SettingsStore.Load();
+        Loc.Instance.Use(_startup.Language ?? _settings.Language);
+        Themes.Apply(Themes.Find(_startup.Theme ?? _settings.Theme));
+        ThemeList.ItemsSource = Themes.All;
+        ThemeList.SelectedItem = Themes.Current;
+        LanguageList.ItemsSource = Loc.Languages;
+        LanguageList.SelectedItem = Loc.Languages.First(choice => choice.Code == Loc.Instance.Language);
+        Loc.Instance.Changed += RefreshTexts;
         _logPath = PrepareLog();
         FillModels(_startup.Model ?? _settings.Model);
         SelectTag(ProfileList, _startup.Profile ?? _settings.Profile);
@@ -103,6 +111,7 @@ public partial class MainWindow : Window
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
         _ready = true;
+        ShowIdle();
         SetControls(active: false, busy: false);
     }
 
@@ -112,7 +121,10 @@ public partial class MainWindow : Window
         RestoreSize();
         _hotkeys = new HotkeyService(this);
         if (!_hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, 0x49, ToggleFrameGeneration))
-            HotkeyText.Text = "Ctrl+Alt+I is in use";
+        {
+            _hotkeyInUse = true;
+            HotkeyText.Text = Loc.T("hotkey.inUse");
+        }
         if (_startup.Benchmark is not null)
             Dispatcher.BeginInvoke(() =>
             {
@@ -124,7 +136,7 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(() =>
             {
                 var match = WindowEnumerator.FindByTitle(title);
-                if (match is null) { ShowIdle("Source window was not found."); return; }
+                if (match is null) { ShowIdle(() => Loc.T("idle.notFound")); return; }
                 RefreshWindows(match.Handle);
                 Toggle();
             }, DispatcherPriority.ApplicationIdle);
@@ -199,10 +211,10 @@ public partial class MainWindow : Window
         catch (IOException error) { Log("models: " + error.Message); }
         var items = ModelCatalog.Current.Models.Select(model =>
         {
-            string tip = Text.Get(model.Tooltip, _settings.Language);
+            string tip = Loc.T(model.Tooltip);
             string? problem = ModelCatalog.Problem(model, directory);
             return new ModelItem(model, problem is null, problem is null ? tip
-                : tip + Environment.NewLine + Text.Get("model.unavailable", _settings.Language, problem));
+                : tip + Environment.NewLine + Loc.T("model.unavailable", problem));
         }).ToList();
         var container = new Style(typeof(ComboBoxItem), TryFindResource(typeof(ComboBoxItem)) as Style);
         container.Setters.Add(new Setter(IsEnabledProperty, new System.Windows.Data.Binding(nameof(ModelItem.Available))));
@@ -225,7 +237,7 @@ public partial class MainWindow : Window
         string? note = null;
         var chosen = _models?.Models.FirstOrDefault(m => m.Id == SelectedModel.Id && m.Precision == "fp16");
         if (chosen is not null && _models!.ForAnyTimestep(chosen) is var used && used != chosen)
-            note = Text.Get(SelectedTarget is null ? "model.replacedMaybe" : "model.replacedFixed", _settings.Language,
+            note = Loc.T(SelectedTarget is null ? "model.replacedMaybe" : "model.replacedFixed",
                 ModelCatalog.Current.Find(used.Id)!.DisplayName, SelectedModel.DisplayName);
         ModelNote.Text = note ?? "";
         ModelNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
@@ -250,21 +262,21 @@ public partial class MainWindow : Window
             ShowDisplayRate(_display?.RefreshHz ?? 0);
         }
         var report = CreateReport();
-        if (report.Selected is not { } gpu) { SystemText.Text = "No graphics card found."; return; }
+        if (report.Selected is not { } gpu) { SystemText.Text = Loc.T("system.noGpu"); return; }
         string engines = _tensorRtCapability is null ? "DirectML" : "TensorRT, DirectML";
         var lines = new List<string>
         {
-            $"{gpu.Name}  ·  {gpu.VramMiB / 1024.0:F0} GB  ·  driver {report.Nvidia?.Driver ?? gpu.DriverVersion ?? "unknown"}  ·  {engines}",
+            $"{gpu.Name}  ·  {gpu.VramMiB / 1024.0:F0} GB  ·  {Loc.T("system.driver", report.Nvidia?.Driver ?? gpu.DriverVersion ?? Loc.T("system.unknown"))}  ·  {engines}",
         };
         if (report.Nvidia is { } n)
             lines.Add(string.Join("  ·  ", new[]
             {
-                n.CoreClockMHz is uint core ? $"{core} MHz core" : null, n.MemoryClockMHz is uint memory ? $"{memory} MHz memory" : null,
+                n.CoreClockMHz is uint core ? Loc.T("system.core", core) : null, n.MemoryClockMHz is uint memory ? Loc.T("system.memory", memory) : null,
                 n.PowerWatts is double watts ? $"{watts:F0} W" : null,
             }.Where(part => part is not null)));
-        lines.Add(report.Display is { } display ? $"Source display {display.Width} × {display.Height}, {display.RefreshHz} Hz" +
-                (display.Hdr ? $", HDR (SDR content {display.SdrWhiteNits} nits)" : "")
-            : "Source display unknown until a window is selected");
+        lines.Add(report.Display is { } display ? Loc.T("system.display", display.Width, display.Height, display.RefreshHz) +
+                (display.Hdr ? ", " + Loc.T("system.hdr", display.SdrWhiteNits) : "")
+            : Loc.T("system.displayUnknown"));
         SystemText.Text = string.Join("\n", lines);
     }
 
@@ -298,21 +310,21 @@ public partial class MainWindow : Window
     {
         if (SharpenValue is null || SharpenNote is null) return;     // the slider reports its first value while the window is built
         SharpenValue.Text = $"{SharpenSlider.Value:0} %";
-        bool beyond = SharpenSlider.Value > 100;      // past FSR's own range: the note turns yellow
-        var brush = new SolidColorBrush(beyond ? Color.FromRgb(0xE8, 0xC4, 0x6A) : Color.FromRgb(0xA5, 0xB6, 0xAD));
-        SharpenNote.Foreground = brush;
-        SharpenValue.Foreground = beyond ? brush : Foreground;
+        bool beyond = SharpenSlider.Value > 100;      // past FSR's own range: the note turns to the warning colour
+        SharpenNote.SetResourceReference(TextBlock.ForegroundProperty, beyond ? "AppWarning" : "AppMuted");
+        SharpenValue.SetResourceReference(TextBlock.ForegroundProperty, beyond ? "AppWarning" : "AppText");
         if (_session is { } session) session.Sharpening = SharpenAmount;
     }
 
     private static string? FsrStatus(InterpolationSession session, EngineStats stats)
     {
-        if (stats.FsrProblem is string problem) return $"FSR 1 is not used: {problem}";
+        if (stats.FsrProblem is string problem) return Loc.T("fsr.notUsed", problem);
         if (stats.Sharpening <= 0 && !stats.FsrZoomed)
-            return session.Sharpening > 0 ? "FSR 1 sharpening starts with the overlay" : null;
-        string what = stats.FsrZoomed && stats.Sharpening > 0 ? $"FSR 1 crop upscaling and {stats.Sharpening:P0} sharpening"
-            : stats.FsrZoomed ? "FSR 1 crop upscaling" : $"FSR 1 sharpening {stats.Sharpening:P0}";
-        return stats.FsrMs > 0 ? $"{what}  ·  {stats.FsrMs:F2} ms GPU per frame" : what;
+            return session.Sharpening > 0 ? Loc.T("fsr.waits") : null;
+        string amount = stats.Sharpening.ToString("P0", CultureInfo.InvariantCulture);
+        string what = stats.FsrZoomed && stats.Sharpening > 0 ? Loc.T("fsr.both", amount)
+            : stats.FsrZoomed ? Loc.T("fsr.zoom") : Loc.T("fsr.sharpen", amount);
+        return stats.FsrMs > 0 ? $"{what}  ·  {Loc.T("fsr.cost", stats.FsrMs.ToString("F2", CultureInfo.InvariantCulture))}" : what;
     }
 
     private void Feature_Changed(object sender, RoutedEventArgs e)
@@ -353,8 +365,8 @@ public partial class MainWindow : Window
         InstallButton.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;
         if (offer && _install is null)
         {
-            InstallButton.Content = $"Download TensorRT from NVIDIA ({TensorRtInstallation.DownloadBytes(_tensorRtCapability!.Value) / 1_000_000} MB)";
-            InstallText.Text = "TensorRT runs the AI about twice as fast. DirectML is used until it is installed.";
+            InstallButton.Content = Loc.T("install.download", TensorRtInstallation.DownloadBytes(_tensorRtCapability!.Value) / 1_000_000);
+            InstallText.Text = Loc.T("install.why");
         }
         else if (!offer)
             InstallText.Text = "";
@@ -366,17 +378,17 @@ public partial class MainWindow : Window
         if (_install is not null) { _install.Cancel(); return; }
         if (_tensorRtCapability is not int capability) return;
         using var cancel = _install = new CancellationTokenSource();
-        InstallButton.Content = "Cancel download";
+        InstallButton.Content = Loc.T("install.cancel");
         string? problem = null;
         try
         {
-            var progress = new Progress<double>(share => { if (_install is not null) InstallText.Text = $"Downloading TensorRT, {share:P0}"; });
+            var progress = new Progress<double>(share => { if (_install is not null) InstallText.Text = Loc.T("install.progress", share.ToString("P0", CultureInfo.InvariantCulture)); });
             await TensorRtInstallation.InstallAsync(SettingsStore.TensorRtDirectory, capability, progress, cancel.Token);
         }
         catch (OperationCanceledException) { }
         catch (Exception error) when (error is IOException or System.Net.Http.HttpRequestException or InvalidDataException or UnauthorizedAccessException)
         {
-            problem = "TensorRT could not be installed. " + error.Message;
+            problem = Loc.T("install.failed", error.Message);
         }
         _install = null;
         if (_closing) return;
@@ -403,6 +415,8 @@ public partial class MainWindow : Window
         _settings.FsrZoom = FsrZoomSwitch.IsChecked == true;
         _settings.Sharpening = SharpenSwitch.IsChecked == true;
         _settings.SharpeningStrength = (int)Math.Round(SharpenSlider.Value);
+        _settings.Theme = Themes.Current.Key;
+        _settings.Language = Loc.Instance.Language;
         RememberSize();
         SettingsStore.Save(_settings);
     }
@@ -452,18 +466,18 @@ public partial class MainWindow : Window
         if (_closing || !_transition.IsCompleted) return;
         if (_session is not null) _transition = StopAsync();
         else if (WindowList.SelectedItem is WindowItem item) _transition = StartAsync(item.Info.Handle);
-        else ShowIdle("Choose the source window.");
+        else ShowIdle(() => Loc.T("idle.choose"));
     }
 
     private async Task StartAsync(nint window)
     {
         if (!FrameGeneration && !OtherEffects)
         {
-            ShowIdle("Choose an effect before starting.");
+            ShowIdle(() => Loc.T("idle.chooseEffect"));
             return;
         }
         SetControls(active: true, busy: true);
-        StateText.Text = "Starting capture";
+        StateText.Text = Loc.T("state.starting");
         _lateHistory.Clear();
         string? pacingLog = _startup.PacingLogPath is string path
             ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
@@ -507,7 +521,7 @@ public partial class MainWindow : Window
             _session = session;
             _activeWindow = window;
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
-            if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
+            if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? Loc.T("idle.captureEnded")));
             Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {(options.FollowDisplay ? "display" : options.ManualTargetFps?.ToString() ?? "multiplier")}, passthrough {options.Passthrough}, upscale {options.Upscale}, sharpen {options.Sharpening:P0}, fsr zoom {options.FsrZoom}");
             Log("system: " + CreateReport().ToJson());
         }
@@ -531,7 +545,7 @@ public partial class MainWindow : Window
         if (session is null) return;
         _session = null;
         SetControls(active: false, busy: true);
-        StateText.Text = "Stopping capture";
+        StateText.Text = Loc.T("state.stopping");
         try
         {
             await Task.Run(session.Dispose);
@@ -553,16 +567,66 @@ public partial class MainWindow : Window
         FeatureGrid.IsEnabled = SharpenGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
         BenchmarkButton.IsEnabled = !active && !busy;
-        ToggleButton.Content = FrameGeneration ? (active ? "Turn Frame Generation off" : "Turn Frame Generation on")
-            : (active ? "Stop processing" : "Start processing");
+        _controlsActive = active;
+        _controlsBusy = busy;
+        ToggleButton.Content = Loc.T(FrameGeneration ? (active ? "toggle.off" : "toggle.on") : (active ? "toggle.stop" : "toggle.start"));
     }
 
-    private void ShowIdle(string? detail = null)
+    /// <summary>Shows the idle state; a reason that comes from elsewhere (an error) is shown as it is.</summary>
+    private void ShowIdle(string? detail = null) => ShowIdle(detail is null ? null : () => detail);
+
+    private void ShowIdle(Func<string>? detail)
     {
-        StateText.Text = "Frame Generation off";
+        _idleDetail = detail ?? (() => Loc.T("idle.select"));
+        StateText.Text = Loc.T("state.off");
         SourceText.Text = GeneratedText.Text = ActualText.Text = "—";
-        DetailText.Text = detail ?? "Select a window to begin.";
+        DetailText.Text = _idleDetail();
         EffectsText.Text = "";
+    }
+
+    /// <summary>Lists the same items again, so that the shown choice takes its text in the new language.</summary>
+    private static void Rebind(ComboBox box)
+    {
+        var items = box.ItemsSource;
+        var selected = box.SelectedItem;
+        box.ItemsSource = null;
+        box.ItemsSource = items;
+        box.SelectedItem = selected;
+    }
+
+    private void Theme_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || ThemeList.SelectedItem is not Theme theme) return;
+        Themes.Apply(theme);
+        SaveSettings();
+    }
+
+    private void Language_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || LanguageList.SelectedItem is not LanguageChoice language) return;
+        Loc.Instance.Use(language.Code);
+        SaveSettings();
+    }
+
+    /// <summary>Sets the texts that come from code again in the new language (bound texts follow by themselves).</summary>
+    private void RefreshTexts()
+    {
+        bool ready = _ready;
+        _ready = false;                 // refilled lists keep their choice; nothing is saved or restarted
+        try
+        {
+            Rebind(GpuList);
+            Rebind(TargetList);
+            Rebind(ThemeList);
+            FillModels(SelectedModel.Id);
+        }
+        finally { _ready = ready; }
+        ShowModelNote();
+        if (_install is null) ApplyHardware();
+        HotkeyText.Text = Loc.T(_hotkeyInUse ? "hotkey.inUse" : "hotkey.toggles");
+        SetControls(_controlsActive, _controlsBusy);
+        if (_session is null && _transition.IsCompleted) ShowIdle(_idleDetail);
+        RefreshStatus();
     }
 
     private void RefreshStatus()
@@ -570,7 +634,7 @@ public partial class MainWindow : Window
         DateTime now = DateTime.UtcNow;
         _gpu.Refresh();
         ShowSystem(now);
-        GpuText.Text = !_gpu.Available ? "Load and memory readings are available on NVIDIA cards only." : $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
+        GpuText.Text = !_gpu.Available ? Loc.T("gpu.nvidiaOnly") : $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
         if (_session is { } session)
         {
             EngineStats stats = session.Stats;
@@ -586,39 +650,38 @@ public partial class MainWindow : Window
             ActualText.Text = Rate(stats.ActualFps);
             StateText.Text = stats.State switch
             {
-                EngineState.Starting => "Preparing RIFE",
-                EngineState.Interpolating => session.Options.Passthrough ? "Showing processed window" : "Frame Generation on",
-                EngineState.Waiting => "Waiting for motion",
-                EngineState.Bypass => session.Options.Passthrough ? "Showing processed window" : "Showing original window",
+                EngineState.Starting => Loc.T("state.preparing"),
+                EngineState.Interpolating => Loc.T(session.Options.Passthrough ? "state.processed" : "state.on"),
+                EngineState.Waiting => Loc.T("state.waiting"),
+                EngineState.Bypass => Loc.T(session.Options.Passthrough ? "state.processed" : "state.original"),
                 _ => stats.State.ToString(),
             };
             double actual = stats.ActualFps;
             string resolution = stats.Width > 0 ? $"{stats.Width} × {stats.Height}" : "—";
-            string timing = actual > 0 ? $"{1000 / actual:F1} ms frame interval" : "—";
-            string requested = stats.RequestedTargetFps is int fps ? $" (requested {fps})"
-                : stats.FollowsDisplay && stats.TargetNote is null ? " (display rate)" : "";
-            string limited = stats.TargetFpsLimited ? " · limited by display" : "";
-            string displayRate = stats.RefreshHz > 0 ? $"{stats.RefreshHz:F1} Hz display" : "Display refresh unavailable";
+            string timing = actual > 0 ? Loc.T("detail.frameInterval", (1000 / actual).ToString("F1", CultureInfo.InvariantCulture)) : "—";
+            string requested = stats.RequestedTargetFps is int fps ? " " + Loc.T("detail.requested", fps)
+                : stats.FollowsDisplay && stats.TargetNote is null ? " " + Loc.T("detail.displayRate") : "";
+            string limited = stats.TargetFpsLimited ? " · " + Loc.T("detail.limited") : "";
+            string displayRate = stats.RefreshHz > 0 ? Loc.T("detail.displayHz", stats.RefreshHz.ToString("F1", CultureInfo.InvariantCulture)) : Loc.T("detail.noRefresh");
             string loadLimited = !session.Options.Passthrough && stats.State == EngineState.Interpolating &&
                 stats.TargetFps > 0 && actual > 0 && actual < stats.TargetFps * 0.90
-                ? " · output below target" : "";
-            string pipelineLabel = session.Options.Passthrough ? "Capture and presentation"
-                : $"{stats.Backend}  ·  {stats.Model}  ·  {stats.InferenceWidth} × {stats.InferenceHeight} inference";
-            string? idle = stats.State == EngineState.Waiting && stats.Arrived.Rate() <= 0
-                ? "The selected window is sending no new frames. Start playback and keep the video visible." : null;
+                ? " · " + Loc.T("detail.belowTarget") : "";
+            string pipelineLabel = session.Options.Passthrough ? Loc.T("detail.capture")
+                : $"{stats.Backend}  ·  {stats.Model}  ·  {Loc.T("detail.inference", stats.InferenceWidth, stats.InferenceHeight)}";
+            string? idle = stats.State == EngineState.Waiting && stats.Arrived.Rate() <= 0 ? Loc.T("detail.noFrames") : null;
             DetailText.Text = stats.Message ?? idle ?? $"{pipelineLabel}  ·  {resolution}\n"
-                + $"{timing}  ·  {stats.InferenceMs:F1} ms inference  ·  {stats.DelayMs:F1} ms scheduled video delay\n"
-                + $"{displayRate}  ·  {Rate(stats.TargetFps)} FPS target{requested}{limited}{loadLimited}\n"
-                + $"{stats.SceneCuts} cuts  ·  {stats.Duplicates} duplicates  ·  {stats.LatePresents + stats.StaleDropped + stats.Misses} missed / dropped";
+                + Loc.T("detail.timing", timing, stats.InferenceMs.ToString("F1", CultureInfo.InvariantCulture), stats.DelayMs.ToString("F1", CultureInfo.InvariantCulture)) + "\n"
+                + $"{displayRate}  ·  {Loc.T("detail.target", Rate(stats.TargetFps))}{requested}{limited}{loadLimited}\n"
+                + Loc.T("detail.counts", stats.SceneCuts, stats.Duplicates, stats.LatePresents + stats.StaleDropped + stats.Misses);
             EffectsText.Text = string.Join("\n", new[] {
                 stats.Preparation,
                 stats.TargetNote,
                 BelowTargetReason(stats, now),
-                stats.TensorRtProblem is string trouble ? $"TensorRT is not used: {trouble}" : null,
+                stats.TensorRtProblem is string trouble ? Loc.T("effects.tensorRtNotUsed", trouble) : null,
                 stats.CropStatus,
                 session.Options.Upscale ? stats.Upscaling
-                    ? $"RTX Video {stats.UpscaleInputWidth} × {stats.UpscaleInputHeight} → {stats.UpscaleWidth} × {stats.UpscaleHeight} internally"
-                    : stats.UpscaleProblem ?? "Checking RTX Video support" : null,
+                    ? Loc.T("effects.rtx", stats.UpscaleInputWidth, stats.UpscaleInputHeight, stats.UpscaleWidth, stats.UpscaleHeight)
+                    : stats.UpscaleProblem ?? Loc.T("effects.rtxChecking") : null,
                 FsrStatus(session, stats)
             }.Where(text => !string.IsNullOrEmpty(text)));
             if (_logPath is not null && now >= _nextLogLine)

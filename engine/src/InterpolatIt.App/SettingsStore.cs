@@ -9,8 +9,11 @@ internal sealed class Settings
     public string? Gpu { get; set; }
     public string Engine { get; set; } = "auto";
 
-    /// <summary>Language of the model hints: "en" or "hu".</summary>
+    /// <summary>Language of the interface, a code from <see cref="Loc.Languages"/> ("en", "hu", "de" ...).</summary>
     public string Language { get; set; } = "en";
+
+    /// <summary>Colour scheme, a key from <see cref="Themes.All"/>.</summary>
+    public string Theme { get; set; } = "green";
     public string Model { get; set; } = "rife-v4.6";
     public string Profile { get; set; } = "auto";
     public int Factor { get; set; } = 2;

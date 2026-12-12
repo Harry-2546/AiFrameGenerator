@@ -19,13 +19,18 @@
          Directory.Build.props) every two-way binding in a control template throws "Cannot find non-neutral
          culture related to 'en-us'" - opening a ComboBox was enough. -->
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- The interface is English only. -->
+    <!-- No satellite assemblies: the interface texts are the embedded Languages/*.json (see Loc.cs). -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\InterpolatIt.Core\InterpolatIt.Core.csproj" />
     <Compile Include="..\..\..\src\GpuTelemetry.cs" Link="GpuTelemetry.cs" />
+  </ItemGroup>
+
+  <!-- The interface texts, one file per language (Loc.cs). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Languages\*.json" LogicalName="Languages/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The icon for the windows, and its large picture for the About window. -->

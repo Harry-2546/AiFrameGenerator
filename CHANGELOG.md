@@ -4,7 +4,9 @@
 
 - **FSR 1 sharpening.** AMD FidelityFX Super Resolution 1 sharpening (RCAS) of the picture the overlay shows, on any graphics card. It is off by default. A slider sets the strength from 0 to 100%, FSR's own range, and further up to 200% for videos that want more: there the change of FSR's strongest setting is enlarged, which adds halos and noise, and the window says so. Low, Medium and High set 25, 50 and 80%. It can be switched and adjusted while frame generation runs, takes effect from the next frame, and also works on its own with frame generation off. The status block shows the time it takes on the graphics card, measured with Direct3D timestamp queries. Measured on an RTX 2080 SUPER: 0.05 to 0.09 ms per frame. Suggested on Reddit.
 - **FSR 1 crop upscaling.** "Enlarge the crop with FSR 1" enlarges a fullscreen crop or a picture freed of black bars with FSR 1 upscaling (EASU) instead of bilinear filtering.
-- Command line: `--sharpen PERCENT` and `--fsr-zoom` in the app.
+- **Languages.** The interface is available in 25 European languages: English, Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Norwegian (Bokmål), Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian. The choice is at the bottom of the window and applies at once. The translations were made with AI; corrections are welcome in an issue. Messages of the engine itself (errors, the reason for a shortfall, the crop status) and Copy diagnostics stay in English, so that they can be pasted into an issue.
+- **Colour themes.** Green stays the default; blue, teal, violet, rose, crimson, amber, graphite and a light theme can be chosen next to the language, and switch at once.
+- Command line: `--sharpen PERCENT`, `--fsr-zoom`, `--language CODE` and `--theme NAME` in the app.
 
 ## 1.2.2
 

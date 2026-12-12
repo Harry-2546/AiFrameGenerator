@@ -33,7 +33,7 @@ public partial class MainWindow
     private Task<BenchmarkReport> RunBenchmark(IProgress<string> progress, CancellationToken cancel)
     {
         if (_session is not null || !_transition.IsCompleted)
-            throw new InvalidOperationException("Turn Frame Generation off first.");
+            throw new InvalidOperationException(Loc.T("bench.turnOff"));
         var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         _benchmarkCancel = linked;
         var run = BenchmarkAsync(progress, linked.Token);
@@ -59,9 +59,9 @@ public partial class MainWindow
 
     private async Task<BenchmarkReport> BenchmarkAsync(IProgress<string> progress, CancellationToken cancel)
     {
-        var gpu = SelectedGpu ?? throw new InvalidOperationException("No graphics card was found.");
+        var gpu = SelectedGpu ?? throw new InvalidOperationException(Loc.T("bench.noGpu"));
         Log("benchmark: start");
-        progress.Report("Opening the test window");
+        progress.Report(Loc.T("bench.opening"));
         var pattern = await Task.Run(() => StartPattern(cancel), cancel);
         // The test window stays on top, over this one: it shows the progress in its title as well.
         var outer = progress;
@@ -94,7 +94,7 @@ public partial class MainWindow
         }
         finally
         {
-            progress.Report("Closing the test window");
+            progress.Report(Loc.T("bench.closing"));
             await Task.Run(pattern.Dispose);
             Log("benchmark: test window closed");
         }
@@ -121,7 +121,7 @@ public partial class MainWindow
             MaxInferencePixels = BenchmarkPlan.MaxInferencePixels,
             RaiseGpuPriority = false,
         };
-        progress.Report($"{engine}: starting");
+        progress.Report(Loc.T("bench.engineStarting", engine));
         InterpolationSession session;
         try { session = await Task.Run(() => InterpolationSession.Start(options), cancel); }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -146,14 +146,14 @@ public partial class MainWindow
                 if (clock.Elapsed.TotalSeconds > limit)
                     return new BenchmarkStage(engine, ModelName) { Problem = $"not ready after {limit:F0} s" };
                 progress.Report(tensorRt && clock.Elapsed.TotalSeconds > 3
-                    ? $"TensorRT: preparing for this graphics card, {clock.Elapsed.TotalSeconds:F0} s. This happens once and can take a few minutes."
-                    : $"{engine}: starting");
+                    ? Loc.T("bench.trtPreparing", clock.Elapsed.TotalSeconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture))
+                    : Loc.T("bench.engineStarting", engine));
                 await Task.Delay(250, cancel);
             }
             double prepared = clock.Elapsed.TotalSeconds;
             for (double left = BenchmarkPlan.SettleSeconds; left > 0; left -= 0.25)
             {
-                progress.Report($"{engine}: warming up");
+                progress.Report(Loc.T("bench.warming", engine));
                 await Task.Delay(250, cancel);
             }
             var sampler = new BenchmarkSampler(stats);
@@ -164,7 +164,7 @@ public partial class MainWindow
                     return new BenchmarkStage(engine, ModelName) { Problem = "stopped: " + (session.StopReason ?? "unknown reason") };
                 _gpu.Refresh();
                 sampler.Sample(_gpu.LoadPercent, _gpu.VramUsedMiB);
-                progress.Report($"{engine}: measuring, {Math.Max(0, BenchmarkPlan.MeasureSeconds - sampler.Elapsed):F0} s left");
+                progress.Report(Loc.T("bench.measuring", engine, Math.Max(0, BenchmarkPlan.MeasureSeconds - sampler.Elapsed).ToString("F0", System.Globalization.CultureInfo.InvariantCulture)));
                 await Task.Delay(250, cancel);
             }
             var stage = sampler.Finish(engine, ModelName, tensorRt ? prepared : null);

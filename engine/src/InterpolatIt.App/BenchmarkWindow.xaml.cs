@@ -32,7 +32,7 @@ public partial class BenchmarkWindow : Window
             return;
         }
         using var cancel = _cancel = new CancellationTokenSource();
-        StartButton.Content = "Cancel";
+        StartButton.Content = Loc.T("bench.cancel");
         CopyButton.IsEnabled = ShareButton.IsEnabled = false;
         ResultText.Text = "";
         _report = null;
@@ -42,17 +42,17 @@ public partial class BenchmarkWindow : Window
             var run = _run(progress, cancel.Token);
             _running = run;
             _report = await run;
-            ProgressText.Text = "Done. The result:";
+            ProgressText.Text = Loc.T("bench.done");
             ResultText.Text = _report.ToText();
             CopyButton.IsEnabled = ShareButton.IsEnabled = true;
         }
-        catch (OperationCanceledException) { ProgressText.Text = "The benchmark was cancelled."; }
-        catch (Exception error) { ProgressText.Text = "The benchmark could not finish: " + error.Message; }
+        catch (OperationCanceledException) { ProgressText.Text = Loc.T("bench.cancelled"); }
+        catch (Exception error) { ProgressText.Text = Loc.T("bench.failed", error.Message); }
         finally
         {
             _cancel = null;
             _running = null;
-            StartButton.Content = "Start benchmark again";
+            StartButton.Content = Loc.T("bench.again");
             StartButton.IsEnabled = true;
             if (_closeAfterRun) _ = Dispatcher.BeginInvoke(Close);
         }
@@ -64,9 +64,9 @@ public partial class BenchmarkWindow : Window
         try
         {
             Clipboard.SetText(_report.ToMarkdown());
-            ProgressText.Text = "The result is on the clipboard, formatted for GitHub or Reddit.";
+            ProgressText.Text = Loc.T("bench.copied");
         }
-        catch (System.Runtime.InteropServices.COMException) { ProgressText.Text = "The clipboard is in use by another app. Try again."; }
+        catch (System.Runtime.InteropServices.COMException) { ProgressText.Text = Loc.T("bench.clipboardBusy"); }
     }
 
     private void Share_Click(object sender, RoutedEventArgs e)
@@ -75,9 +75,9 @@ public partial class BenchmarkWindow : Window
         try
         {
             Process.Start(new ProcessStartInfo(_report.IssueUri().AbsoluteUri) { UseShellExecute = true })?.Dispose();
-            ProgressText.Text = "The issue page is open in your browser. Check it, then submit it there if you want to share it.";
+            ProgressText.Text = Loc.T("bench.shared");
         }
-        catch (Win32Exception error) { ProgressText.Text = "The browser could not be opened: " + error.Message; }
+        catch (Win32Exception error) { ProgressText.Text = Loc.T("bench.browserFailed", error.Message); }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
@@ -91,6 +91,6 @@ public partial class BenchmarkWindow : Window
         _closeAfterRun = true;
         _cancel?.Cancel();
         StartButton.IsEnabled = CloseButton.IsEnabled = false;
-        ProgressText.Text = "Stopping the benchmark";
+        ProgressText.Text = Loc.T("bench.stopping");
     }
 }

@@ -4,6 +4,14 @@
              StartupUri="MainWindow.xaml"
              ThemeMode="Dark">
     <Application.Resources>
+        <!-- The default (green) theme; Themes.Apply replaces these with the chosen one. -->
+        <SolidColorBrush x:Key="AppBackground" Color="#14191A"/>
+        <SolidColorBrush x:Key="AppSurface" Color="#1E2727"/>
+        <SolidColorBrush x:Key="AppText" Color="#E7EFE9"/>
+        <SolidColorBrush x:Key="AppMuted" Color="#A5B6AD"/>
+        <SolidColorBrush x:Key="AppAccent" Color="#94DF52"/>
+        <SolidColorBrush x:Key="AppAccentText" Color="#142006"/>
+        <SolidColorBrush x:Key="AppWarning" Color="#E8C46A"/>
         <SolidColorBrush x:Key="SystemAccentColorBrush" Color="#94DF52"/>
         <Color x:Key="SystemAccentColor">#94DF52</Color>
         <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#94DF52"/>

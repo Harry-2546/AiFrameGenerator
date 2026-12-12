@@ -30,6 +30,10 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
 
     /// <summary><c>--fsr-zoom</c>: enlarge a fullscreen crop with FSR 1.</summary>
     public bool FsrZoom { get; init; }
+
+    /// <summary><c>--language CODE</c> / <c>--theme KEY</c>: the interface language and colour scheme for this run.</summary>
+    public string? Language { get; init; }
+    public string? Theme { get; init; }
     public bool FilterDuplicates { get; init; }
     public int DiagnosticInterval { get; init; } = 1;
 
@@ -79,6 +83,8 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             RemoveBlackBars = args.Contains("--remove-black-bars", StringComparer.OrdinalIgnoreCase),
             Sharpen = sharpen > 0 ? Math.Clamp(sharpen, 1, 200) : null,
             FsrZoom = args.Contains("--fsr-zoom", StringComparer.OrdinalIgnoreCase),
+            Language = Value("language"),
+            Theme = Value("theme"),
             FilterDuplicates = args.Contains("--filter-duplicates", StringComparer.OrdinalIgnoreCase),
             DiagnosticInterval = Math.Clamp(diagnosticInterval, 1, 60),
             RecordPath = Value("record"),
