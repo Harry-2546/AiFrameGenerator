@@ -14,5 +14,11 @@
         <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#94DF52"/>
         <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#94DF52"/>
         <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#94DF52"/>
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#94DF52"/>
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#94DF52"/>
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#94DF52"/>
+        <SolidColorBrush x:Key="SliderThumbBackground" Color="#94DF52"/>
+        <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#A8EA6E"/>
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#7FC941"/>
     </Application.Resources>
 </Application>

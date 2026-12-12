@@ -38,7 +38,7 @@ public partial class MainWindow
         text.AppendLine("system: " + CreateReport().ToJson());
         text.AppendLine($"settings: cadence {SelectedCadence?.Label}, multiplier {SelectedFactor}x, model {SelectedModel.Id}, " +
                         $"profile {SelectedTag(ProfileList)}, engine {SelectedTag(EngineList)}, frame generation {FrameGeneration}, " +
-                        $"upscaling {UpscaleSwitch.IsChecked == true}, scene changes {SceneSwitch.IsChecked == true}, duplicates {DuplicateSwitch.IsChecked == true}");
+                        $"upscaling {UpscaleSwitch.IsChecked == true}, sharpening {SharpenAmount:P0}, fsr zoom {FsrZoomSwitch.IsChecked == true}, scene changes {SceneSwitch.IsChecked == true}, duplicates {DuplicateSwitch.IsChecked == true}");
         text.AppendLine("status: " + string.Join(" | ", new[] { StateText.Text, $"source {SourceText.Text} generated {GeneratedText.Text} actual {ActualText.Text}",
             DetailText.Text, EffectsText.Text, GpuText.Text }.Where(part => !string.IsNullOrWhiteSpace(part))).Replace('\n', ' '));
         if (_logPath is string path)

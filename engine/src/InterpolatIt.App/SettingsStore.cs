@@ -28,6 +28,14 @@ internal sealed class Settings
     public string Aspect { get; set; } = "Off";
     public bool RemoveBlackBars { get; set; }
 
+    /// <summary>AMD FSR 1 sharpening, off by default; its strength in percent (0 to 200; above 100
+    /// beyond FSR's own range) is kept while it is off.</summary>
+    public bool Sharpening { get; set; }
+    public int SharpeningStrength { get; set; } = 50;
+
+    /// <summary>Enlarge a fullscreen crop with AMD FSR 1 instead of bilinear filtering.</summary>
+    public bool FsrZoom { get; set; }
+
     /// <summary>The window's size when the user last resized it (device-independent pixels); null: fit the content.</summary>
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }

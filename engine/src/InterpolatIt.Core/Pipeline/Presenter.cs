@@ -57,13 +57,18 @@ internal sealed class Presenter
         using var timer = new HighResolutionTimer();
         WindowSwapChain? chain = null;
         CropPresenter? crop = null;
+        FsrSharpener? sharpener = null;
+        GpuTimer? fsrTimer = null;
+        // The FSR shaders take a moment to compile: off this thread, so that switching sharpening on never
+        // holds up a present. Until they are ready the picture is shown unsharpened.
+        Task fsrShaders = Task.Run(FsrSharpener.Compile);
         try
         {
             if (ctx.Options.AspectCrop != AspectCropMode.Off || ctx.Options.RemoveBlackBars)
             {
                 try
                 {
-                    crop = new CropPresenter(ctx.Gpu, ctx.Options.AspectCrop, ctx.Options.RemoveBlackBars);
+                    crop = new CropPresenter(ctx.Gpu, ctx.Options.AspectCrop, ctx.Options.RemoveBlackBars, ctx.Options.FsrZoom);
                     ctx.Stats.CropStatus = crop.Status;
                 }
                 catch (Exception e) when (e is InvalidOperationException or SharpGen.Runtime.SharpGenException)
@@ -187,8 +192,30 @@ internal sealed class Presenter
                     uint presentId;
                     using (ctx.Gpu.UseContext())
                     {
-                        if (crop is null) ctx.Gpu.Context.CopyResource(chain.BackBuffer, frame.Frame.Texture);
-                        else crop.Draw(chain, frame.Frame, target.IsFullscreen, tick);
+                        float amount = ctx.Sharpening;
+                        if (amount > 0 && sharpener is null && fsrShaders.IsCompleted)
+                            sharpener = CreateSharpener(fsrShaders);
+                        else if (amount <= 0 && sharpener is not null)
+                        {
+                            sharpener.Dispose();        // gives back its picture-sized texture
+                            sharpener = null;
+                        }
+                        bool sharpen = amount > 0 && sharpener is not null;
+                        bool timed = sharpen || crop is { Fsr: true };
+                        if (timed) (fsrTimer ??= new GpuTimer(ctx.Gpu)).Begin();
+                        if (sharpen)
+                        {
+                            var scratch = sharpener!.Scratch(chain.Width, chain.Height);
+                            bool cropped = crop is not null && crop.Draw(scratch.Target, frame.Frame, target.IsFullscreen, tick);
+                            sharpener.Draw(cropped ? scratch.View : frame.Frame.View, chain.Width, chain.Height, chain.BackBufferTarget, amount);
+                        }
+                        else if (crop is null || !crop.Draw(chain.BackBufferTarget, frame.Frame, target.IsFullscreen, tick))
+                            ctx.Gpu.Context.CopyResource(chain.BackBuffer, frame.Frame.Texture);
+                        if (timed) fsrTimer!.End();
+                        else fsrTimer?.Reset();
+                        ctx.Stats.Sharpening = sharpen ? amount : 0;
+                        ctx.Stats.FsrZoomed = crop is { Fsr: true, Zoomed: true };
+                        ctx.Stats.FsrMs = sharpen || ctx.Stats.FsrZoomed ? fsrTimer?.Milliseconds ?? 0 : 0;
                         ctx.DrawHud?.Invoke(chain);
                         chain.Present(ctx.SyncInterval);
                         presentId = chain.LastPresentCount;
@@ -264,6 +291,11 @@ internal sealed class Presenter
         {
             ctx.Overlay.SetCloaked(true);
             if (crop is not null) ctx.Stats.CropStatus = null;
+            ctx.Stats.Sharpening = 0;
+            ctx.Stats.FsrZoomed = false;
+            ctx.Stats.FsrMs = 0;
+            sharpener?.Dispose();
+            fsrTimer?.Dispose();
             crop?.Dispose();
             chain?.Dispose();
             if (mmcss != 0) Avrt.AvRevertMmThreadCharacteristics(mmcss);
@@ -276,6 +308,23 @@ internal sealed class Presenter
     /// Writes the pacing row and uses DXGI frame statistics to check on which refresh our presents really became
     /// visible, i.e. whether the assumed lag is right.
     /// </summary>
+    /// <summary>The sharpener, or null with the reason in the stats when its shaders did not compile or the
+    /// card refused them (then it is not tried again in this session).</summary>
+    private FsrSharpener? CreateSharpener(Task shaders)
+    {
+        if (_ctx.Stats.FsrProblem is not null) return null;
+        try
+        {
+            shaders.GetAwaiter().GetResult();
+            return new FsrSharpener(_ctx.Gpu);
+        }
+        catch (Exception e) when (e is InvalidOperationException or SharpGen.Runtime.SharpGenException)
+        {
+            _ctx.Stats.FsrProblem = e.Message;
+            return null;
+        }
+    }
+
     private void Log(double tick, long refresh, string action, int lag, int late, QueuedFrame? frame, int queue,
         uint presentId, WindowSwapChain? chain, double period)
     {

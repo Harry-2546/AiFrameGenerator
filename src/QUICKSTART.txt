@@ -13,6 +13,9 @@ Start
   5. Play a video, choose its window under "Source window" and click "Turn Frame Generation on".
      Ctrl+Alt+I switches it on and off.
 
+"FSR 1 sharpening" (off by default) sharpens the picture on any graphics card. The slider, or Low, Medium and High,
+set how strongly (0-100 %; up to 200 % for more, with halos and noise). It can be changed while the video plays.
+
 The first time a model and picture size is used with TensorRT, it is compiled for the card in the background. This takes
 one or two minutes, and the video keeps playing on DirectML meanwhile.
 

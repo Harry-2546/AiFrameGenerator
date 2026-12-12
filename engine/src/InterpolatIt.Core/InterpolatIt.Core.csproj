@@ -21,6 +21,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Inference\rife-models.json" LogicalName="rife-models.json" />
     <EmbeddedResource Include="Shaders\*.hlsl" LogicalName="Shaders/%(Filename)%(Extension)" />
+    <!-- AMD FidelityFX Super Resolution 1.0.2 (MIT), see Shaders/FidelityFX/LICENSE.txt -->
+    <EmbeddedResource Include="Shaders\FidelityFX\*.h" LogicalName="Shaders/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

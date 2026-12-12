@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Text;
 using Vortice.D3DCompiler;
 using Vortice.Direct3D;
 
@@ -30,6 +31,7 @@ public static class ShaderLibrary
         }
     }
 
+    /// <summary>The embedded source with every <c>#include "name"</c> line replaced by that embedded file.</summary>
     public static string LoadSource(string file)
     {
         var asm = Assembly.GetExecutingAssembly();
@@ -37,6 +39,15 @@ public static class ShaderLibrary
             ?? throw new FileNotFoundException($"Embedded shader 'Shaders/{file}' not found. Available: "
                                                + string.Join(", ", asm.GetManifestResourceNames()));
         using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
+        var text = new StringBuilder();
+        while (reader.ReadLine() is string line)
+        {
+            string trimmed = line.TrimStart();
+            if (trimmed.StartsWith("#include \"", StringComparison.Ordinal))
+                text.AppendLine(LoadSource(trimmed[10..trimmed.IndexOf('"', 10)]));
+            else
+                text.AppendLine(line);
+        }
+        return text.ToString();
     }
 }

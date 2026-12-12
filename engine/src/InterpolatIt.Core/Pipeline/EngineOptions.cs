@@ -60,6 +60,13 @@ public sealed class EngineOptions
     /// <summary>Use NVIDIA RTX Video Super Resolution to enlarge the video before fitting it to the output bounds.</summary>
     public bool Upscale { get; init; }
 
+    /// <summary>AMD FSR 1 sharpening (RCAS) of every picture the overlay shows: 0 = off, 1 = the strongest FSR
+    /// allows, up to 2 = beyond it. It can be changed while running (<see cref="InterpolationSession.Sharpening"/>).</summary>
+    public float Sharpening { get; init; }
+
+    /// <summary>Enlarge a fullscreen crop with AMD FSR 1 (EASU) instead of bilinear filtering.</summary>
+    public bool FsrZoom { get; init; }
+
     /// <summary>Recordings get the sound of the application the target window belongs to (not the rest of the
     /// system). When Windows will not capture it, the recording is made without sound.</summary>
     public bool RecordSound { get; init; } = true;

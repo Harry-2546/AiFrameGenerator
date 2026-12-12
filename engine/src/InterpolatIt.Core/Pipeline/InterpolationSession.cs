@@ -45,6 +45,15 @@ public sealed partial class InterpolationSession : IDisposable
         set => _ctx.Enhance = value;
     }
 
+    /// <summary>AMD FSR 1 sharpening of what the overlay shows: 0 = off, 1 = FSR's strongest, up to 2 = beyond it
+    /// (see <see cref="Presentation.FsrSharpener"/>). Takes effect at the next
+    /// present; whether it is applied, and its cost, is in <see cref="EngineStats.Sharpening"/>.</summary>
+    public float Sharpening
+    {
+        get => _ctx.Sharpening;
+        set => _ctx.Sharpening = Math.Clamp(value, 0f, Presentation.FsrSharpener.MaxAmount);
+    }
+
     /// <summary>Shows or hides the fps readout in the overlay.</summary>
     public bool HudVisible { get; set; }
 
@@ -158,6 +167,7 @@ public sealed partial class InterpolationSession : IDisposable
         _ctx.Enabled = options.StartEnabled;
         _ctx.Enhance = options.Enhance;
         _ctx.Upscale = options.Upscale;
+        _ctx.Sharpening = Math.Clamp(options.Sharpening, 0f, Presentation.FsrSharpener.MaxAmount);
         HudVisible = options.ShowHud;
         _hud = new Hud(gpu);
         _ctx.DrawHud = DrawHud;

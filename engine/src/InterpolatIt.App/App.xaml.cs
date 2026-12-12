@@ -24,6 +24,12 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     public bool Upscale { get; init; }
     public string? Aspect { get; init; }
     public bool RemoveBlackBars { get; init; }
+
+    /// <summary><c>--sharpen PERCENT</c>: start with FSR 1 sharpening at this strength (1 to 200).</summary>
+    public int? Sharpen { get; init; }
+
+    /// <summary><c>--fsr-zoom</c>: enlarge a fullscreen crop with FSR 1.</summary>
+    public bool FsrZoom { get; init; }
     public bool FilterDuplicates { get; init; }
     public int DiagnosticInterval { get; init; } = 1;
 
@@ -59,6 +65,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
         int.TryParse(Value("factor"), out int factor);
         int.TryParse(Value("target-fps"), out int targetFps);
         int.TryParse(Value("log-interval"), out int diagnosticInterval);
+        int.TryParse(Value("sharpen"), out int sharpen);
         return new StartupOptions(Value("start-on-title"), Value("log"), exitAfter, factor, Value("model"))
         {
             PacingLogPath = Value("pacing-log"),
@@ -70,6 +77,8 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             Upscale = args.Contains("--upscale", StringComparer.OrdinalIgnoreCase),
             Aspect = Value("aspect"),
             RemoveBlackBars = args.Contains("--remove-black-bars", StringComparer.OrdinalIgnoreCase),
+            Sharpen = sharpen > 0 ? Math.Clamp(sharpen, 1, 200) : null,
+            FsrZoom = args.Contains("--fsr-zoom", StringComparer.OrdinalIgnoreCase),
             FilterDuplicates = args.Contains("--filter-duplicates", StringComparer.OrdinalIgnoreCase),
             DiagnosticInterval = Math.Clamp(diagnosticInterval, 1, 60),
             RecordPath = Value("record"),

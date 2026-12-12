@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **FSR 1 sharpening.** AMD FidelityFX Super Resolution 1 sharpening (RCAS) of the picture the overlay shows, on any graphics card. It is off by default. A slider sets the strength from 0 to 100%, FSR's own range, and further up to 200% for videos that want more: there the change of FSR's strongest setting is enlarged, which adds halos and noise, and the window says so. Low, Medium and High set 25, 50 and 80%. It can be switched and adjusted while frame generation runs, takes effect from the next frame, and also works on its own with frame generation off. The status block shows the time it takes on the graphics card, measured with Direct3D timestamp queries. Measured on an RTX 2080 SUPER: 0.05 to 0.09 ms per frame. Suggested on Reddit.
+- **FSR 1 crop upscaling.** "Enlarge the crop with FSR 1" enlarges a fullscreen crop or a picture freed of black bars with FSR 1 upscaling (EASU) instead of bilinear filtering.
+- Command line: `--sharpen PERCENT` and `--fsr-zoom` in the app.
+
 ## 1.2.2
 
 - **Films in a faster container (pulldown).** A film made at 24 or 25 FPS and uploaded at 30 (or 60) FPS repeats a picture every few frames, so its new pictures arrive unevenly, for example 33-33-33-33-67 ms. The frame pacing took that for 30 FPS with frames missing, or did not lock at all: the source jumped between 28.6 and 30 FPS and the motion stuttered (reported on a YouTube music video). The pacing now recognises the repeating pattern, locks onto the film's own rate and spaces its pictures evenly (inverse telecine), so the motion is smoother than in the browser itself. Replayed on 15 seconds of that video captured on a 200 Hz display, the pacing was locked for 8.3 seconds instead of 5.4, with evenly spaced pictures instead of 33-67 ms steps. A video that mixes two patterns (that one switches between 24 and 25 FPS in 30) stays on the container's rate in those parts, as before; the search for a pattern is given up after three tries until a lock holds, so it does not re-anchor the picture again and again.

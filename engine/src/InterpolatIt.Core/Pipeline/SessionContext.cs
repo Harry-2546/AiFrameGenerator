@@ -41,6 +41,9 @@ internal sealed class SessionContext
     /// <summary>User switch for the independently selectable NVIDIA video upscaling stage.</summary>
     public volatile bool Upscale;
 
+    /// <summary>User setting: FSR 1 sharpening of what the overlay shows, 0 = off, 1 = FSR's strongest, up to 2.</summary>
+    public volatile float Sharpening;
+
     /// <summary>Size of the picture currently being captured; the overlay only shows frames of this size.</summary>
     public volatile int ContentWidth, ContentHeight;
 

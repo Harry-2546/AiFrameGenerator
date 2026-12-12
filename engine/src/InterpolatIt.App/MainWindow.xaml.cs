@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AIVideoFrameGeneration;
 using InterpolatIt.Core;
@@ -86,6 +87,10 @@ public partial class MainWindow : Window
         SceneSwitch.IsChecked = _settings.SceneChanges;
         DuplicateSwitch.IsChecked = _settings.FilterDuplicates || _startup.FilterDuplicates;
         BlackBarsSwitch.IsChecked = _settings.RemoveBlackBars || _startup.RemoveBlackBars;
+        FsrZoomSwitch.IsChecked = _settings.FsrZoom || _startup.FsrZoom;
+        SharpenSwitch.IsChecked = _settings.Sharpening || _startup.Sharpen is not null;
+        SharpenSlider.Value = Math.Clamp(_startup.Sharpen ?? _settings.SharpeningStrength, 0, 200);
+        ShowSharpening();
         // Automatic is the fastest card: Windows lists the high-performance adapter first.
         _cards = GpuDevice.List();
         var gpus = new[] { new GpuChoice(_cards.FirstOrDefault(), true) }.Concat(_cards.Select(card => new GpuChoice(card, false))).ToArray();
@@ -263,6 +268,53 @@ public partial class MainWindow : Window
         SystemText.Text = string.Join("\n", lines);
     }
 
+    private void Sharpen_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        ShowSharpening();
+        SaveSettings();
+        if (_closing || !_transition.IsCompleted) return;
+        if (_session is null) { SetControls(active: false, busy: false); return; }
+        // Any other running session just shows the picture differently from the next frame on; one that ran
+        // for the sharpening alone has nothing left to do.
+        if (!FrameGeneration && !OtherEffects) _transition = StopAsync();
+    }
+
+    private void SharpenSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_ready) return;
+        ShowSharpening();
+        SaveSettings();
+    }
+
+    private void SharpenPreset_Click(object sender, RoutedEventArgs e)
+    {
+        SharpenSlider.Value = double.Parse((string)((FrameworkElement)sender).Tag, CultureInfo.InvariantCulture);
+        SharpenSwitch.IsChecked = true;
+    }
+
+    /// <summary>Shows the strength and hands the sharpening to a running session (it applies at once).</summary>
+    private void ShowSharpening()
+    {
+        if (SharpenValue is null || SharpenNote is null) return;     // the slider reports its first value while the window is built
+        SharpenValue.Text = $"{SharpenSlider.Value:0} %";
+        bool beyond = SharpenSlider.Value > 100;      // past FSR's own range: the note turns yellow
+        var brush = new SolidColorBrush(beyond ? Color.FromRgb(0xE8, 0xC4, 0x6A) : Color.FromRgb(0xA5, 0xB6, 0xAD));
+        SharpenNote.Foreground = brush;
+        SharpenValue.Foreground = beyond ? brush : Foreground;
+        if (_session is { } session) session.Sharpening = SharpenAmount;
+    }
+
+    private static string? FsrStatus(InterpolationSession session, EngineStats stats)
+    {
+        if (stats.FsrProblem is string problem) return $"FSR 1 is not used: {problem}";
+        if (stats.Sharpening <= 0 && !stats.FsrZoomed)
+            return session.Sharpening > 0 ? "FSR 1 sharpening starts with the overlay" : null;
+        string what = stats.FsrZoomed && stats.Sharpening > 0 ? $"FSR 1 crop upscaling and {stats.Sharpening:P0} sharpening"
+            : stats.FsrZoomed ? "FSR 1 crop upscaling" : $"FSR 1 sharpening {stats.Sharpening:P0}";
+        return stats.FsrMs > 0 ? $"{what}  ·  {stats.FsrMs:F2} ms GPU per frame" : what;
+    }
+
     private void Feature_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
@@ -348,6 +400,9 @@ public partial class MainWindow : Window
         _settings.SceneChanges = SceneSwitch.IsChecked == true;
         _settings.FilterDuplicates = DuplicateSwitch.IsChecked == true;
         _settings.RemoveBlackBars = BlackBarsSwitch.IsChecked == true;
+        _settings.FsrZoom = FsrZoomSwitch.IsChecked == true;
+        _settings.Sharpening = SharpenSwitch.IsChecked == true;
+        _settings.SharpeningStrength = (int)Math.Round(SharpenSlider.Value);
         RememberSize();
         SettingsStore.Save(_settings);
     }
@@ -367,7 +422,11 @@ public partial class MainWindow : Window
     private int SelectedFactor => int.Parse(SelectedTag(FactorList), CultureInfo.InvariantCulture);
     private bool FrameGeneration => FrameGenerationSwitch.IsChecked == true;
     private bool OtherEffects => UpscaleSwitch.IsChecked == true || BlackBarsSwitch.IsChecked == true ||
-        SelectedAspect != AspectCropMode.Off;
+        SelectedAspect != AspectCropMode.Off || SharpenSwitch.IsChecked == true;
+
+    /// <summary>The FSR 1 sharpening to apply: 0 when switched off, else the slider's strength (0 to 2; above 1 it
+    /// goes beyond FSR's own range).</summary>
+    private float SharpenAmount => SharpenSwitch.IsChecked == true ? (float)(SharpenSlider.Value / 100) : 0f;
     private AspectCropMode SelectedAspect => Enum.Parse<AspectCropMode>(SelectedTag(AspectList));
 
     private async Task RestartEffectsAsync(nint window)
@@ -420,6 +479,8 @@ public partial class MainWindow : Window
             Upscale = UpscaleSwitch.IsChecked == true,
             AspectCrop = SelectedAspect,
             RemoveBlackBars = BlackBarsSwitch.IsChecked == true,
+            Sharpening = SharpenAmount,
+            FsrZoom = FsrZoomSwitch.IsChecked == true,
             DetectSceneChanges = SceneSwitch.IsChecked == true,
             FilterDuplicates = DuplicateSwitch.IsChecked == true,
             BackendId = "dml",
@@ -447,7 +508,7 @@ public partial class MainWindow : Window
             _activeWindow = window;
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
             if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
-            Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {(options.FollowDisplay ? "display" : options.ManualTargetFps?.ToString() ?? "multiplier")}, passthrough {options.Passthrough}, upscale {options.Upscale}");
+            Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {(options.FollowDisplay ? "display" : options.ManualTargetFps?.ToString() ?? "multiplier")}, passthrough {options.Passthrough}, upscale {options.Upscale}, sharpen {options.Sharpening:P0}, fsr zoom {options.FsrZoom}");
             Log("system: " + CreateReport().ToJson());
         }
         catch (Exception error)
@@ -489,7 +550,7 @@ public partial class MainWindow : Window
     {
         WindowList.IsEnabled = RefreshButton.IsEnabled = OptionsGrid.IsEnabled = !active && !busy;
         PictureGrid.IsEnabled = FilterGrid.IsEnabled = HardwareGrid.IsEnabled = !active && !busy;
-        FeatureGrid.IsEnabled = !busy;
+        FeatureGrid.IsEnabled = SharpenGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
         BenchmarkButton.IsEnabled = !active && !busy;
         ToggleButton.Content = FrameGeneration ? (active ? "Turn Frame Generation off" : "Turn Frame Generation on")
@@ -557,7 +618,8 @@ public partial class MainWindow : Window
                 stats.CropStatus,
                 session.Options.Upscale ? stats.Upscaling
                     ? $"RTX Video {stats.UpscaleInputWidth} × {stats.UpscaleInputHeight} → {stats.UpscaleWidth} × {stats.UpscaleHeight} internally"
-                    : stats.UpscaleProblem ?? "Checking RTX Video support" : null
+                    : stats.UpscaleProblem ?? "Checking RTX Video support" : null,
+                FsrStatus(session, stats)
             }.Where(text => !string.IsNullOrEmpty(text)));
             if (_logPath is not null && now >= _nextLogLine)
             {

@@ -34,6 +34,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## AMD FidelityFX Super Resolution 1 (vendored source)
+
+`src/InterpolatIt.Core/Shaders/FidelityFX/ffx_a.h` and `ffx_fsr1.h` are unmodified copies of FidelityFX Super
+Resolution 1.0.2 (https://github.com/GPUOpen-Effects/FidelityFX-FSR, tag v1.0.2, commit a21ffb8), apart from line
+endings. They are compiled into the sharpening (RCAS) and crop upscaling (EASU) shaders. MIT, Copyright (c) 2021
+Advanced Micro Devices, Inc.; the license text is in `Shaders/FidelityFX/LICENSE.txt`.
+
 ## NuGet packages (referenced, not copied into this repository; their binaries are part of the installer)
 
 | Package | Used for | Licence |

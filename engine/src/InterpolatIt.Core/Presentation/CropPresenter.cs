@@ -41,12 +41,19 @@ internal sealed unsafe class CropPresenter : IDisposable
 
     public string Status { get; private set; } = "Crop waiting for presentation";
 
-    public CropPresenter(GpuDevice gpu, AspectCropMode mode, bool removeBlackBars)
+    /// <summary>The picture is enlarged with FSR 1 (EASU) instead of bilinear filtering.</summary>
+    public bool Fsr { get; }
+
+    /// <summary>The latest <see cref="Draw"/> enlarged the picture (with FSR 1 when <see cref="Fsr"/>).</summary>
+    public bool Zoomed { get; private set; }
+
+    public CropPresenter(GpuDevice gpu, AspectCropMode mode, bool removeBlackBars, bool fsr = false)
     {
         _gpu = gpu;
         _mode = mode;
+        Fsr = fsr;
         var vertex = ShaderLibrary.Compile("Fullscreen.hlsl", "main", "vs_5_0");
-        var pixel = ShaderLibrary.Compile("PresentCrop.hlsl", "main", "ps_5_0");
+        var pixel = ShaderLibrary.Compile(fsr ? "Fsr1EasuCrop.hlsl" : "PresentCrop.hlsl", "main", "ps_5_0");
         // A chosen aspect applies to the film. On a wide display the window has side bars around it that must be found first.
         _probe = removeBlackBars || mode != AspectCropMode.Off ? new BlackBarProbe(gpu) : null;
         _vertex = gpu.Device.CreateVertexShader(vertex);
@@ -55,14 +62,16 @@ internal sealed unsafe class CropPresenter : IDisposable
         _parameters = gpu.Device.CreateBuffer((uint)sizeof(Parameters), BindFlags.ConstantBuffer);
     }
 
-    public void Draw(WindowSwapChain chain, GpuFrame frame, bool fullscreen, double now)
+    /// <summary>Draws the cropped, enlarged picture into <paramref name="target"/> (frame-sized). Returns false,
+    /// drawing nothing, when the frame is to be shown as it is.</summary>
+    public bool Draw(ID3D11RenderTargetView target, GpuFrame frame, bool fullscreen, double now)
     {
         var ctx = _gpu.Context;
+        Zoomed = false;
         if (!fullscreen)
         {
             Reset("Crop waits for fullscreen playback");
-            ctx.CopyResource(chain.BackBuffer, frame.Texture);
-            return;
+            return false;
         }
 
         int width = frame.Width, height = frame.Height;
@@ -75,11 +84,7 @@ internal sealed unsafe class CropPresenter : IDisposable
         bool useDetected = FitScale(preferred, width, height) > FitScale(fallback, width, height) + 0.0001f;
         UpdateStatus(whole, useDetected ? preferred : fallback, bars, useDetected);
 
-        if (!useDetected && fallback == whole)
-        {
-            ctx.CopyResource(chain.BackBuffer, frame.Texture);
-            return;
-        }
+        if (!useDetected && fallback == whole) return false;
 
         if (useDetected) _probe!.CheckGuard(frame, bars);
         var args = new Parameters
@@ -90,7 +95,7 @@ internal sealed unsafe class CropPresenter : IDisposable
             GuardEnabled = useDetected ? 1u : 0u,
         };
         ctx.UpdateSubresource(in args, _parameters);
-        ctx.OMSetRenderTargets(chain.BackBufferTarget);
+        ctx.OMSetRenderTargets(target);
         ctx.RSSetViewport(0, 0, width, height);
         ctx.IASetInputLayout(null);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -103,6 +108,8 @@ internal sealed unsafe class CropPresenter : IDisposable
         ctx.Draw(3, 0);
         ctx.PSUnsetShaderResources(0, 2);
         ctx.OMSetRenderTargets(0, [], null!);
+        Zoomed = true;
+        return true;
     }
 
     public void Sample(GpuFrame frame, long frameId, double now) => _probe?.Sample(frame, frameId, now);

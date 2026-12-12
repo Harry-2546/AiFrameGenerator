@@ -163,6 +163,19 @@ public sealed class EngineStats
     public int UpscaleWidth { get; internal set; }
     public int UpscaleHeight { get; internal set; }
 
+    /// <summary>FSR 1 sharpening amount applied to the latest presented picture (0 = none).</summary>
+    public float Sharpening { get; internal set; }
+
+    /// <summary>The latest presented picture was a crop enlarged with FSR 1 (EASU).</summary>
+    public bool FsrZoomed { get; internal set; }
+
+    /// <summary>Graphics-card time of the FSR 1 passes per presented picture (timestamp queries, running
+    /// average); 0 while not measured.</summary>
+    public double FsrMs { get; internal set; }
+
+    /// <summary>Why FSR 1 could not be used, if it could not.</summary>
+    public string? FsrProblem { get; internal set; }
+
     private volatile string? _cropStatus;
 
     /// <summary>What the fullscreen presentation crop is applying or waiting for, if requested.</summary>
@@ -180,11 +193,14 @@ public sealed class EngineStats
         string upscale = Upscaling
             ? string.Create(invariant, $" | RTX VSR {UpscaleInputWidth}x{UpscaleInputHeight} -> {UpscaleWidth}x{UpscaleHeight} -> window, {UpscaleMs:F1} ms")
             : UpscaleProblem is null ? "" : $" | RTX VSR unavailable: {UpscaleProblem}";
+        string fsr = Sharpening > 0 || FsrZoomed
+            ? string.Create(invariant, $" | FSR 1{(FsrZoomed ? " zoom" : "")}{(Sharpening > 0 ? $" sharpen {Sharpening:P0}" : "")} {FsrMs:F2} ms GPU")
+            : FsrProblem is null ? "" : $" | FSR 1 unavailable: {FsrProblem}";
         return string.Create(invariant,
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
             $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
-            $"{cleanUp}{upscale}{(CropStatus is string crop ? " | " + crop : "")}");
+            $"{cleanUp}{upscale}{fsr}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }
