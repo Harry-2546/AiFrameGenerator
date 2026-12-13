@@ -26,6 +26,7 @@ internal static class Program
                 "find-free-area" => FindFreeArea(a),
                 "trace" => TraceCommand.Run(a),
                 "run" => RunCommand.Run(a),
+                "cut-replay" => CutReplayCommand.Run(a),
                 _ => Usage(),
             };
         }
@@ -49,6 +50,8 @@ internal static class Program
                                                    --why: which programs' windows are in the way (no titles)
               trace  --title TEXT | --hwnd 0xHEX   record what the capture delivers
                      [--seconds 10] [--csv FILE]
+              cut-replay --file FILE [--all]       run a trace of the app's --cut-trace FILE through the
+                                                   scene-cut check and list what it finds
               run    --title TEXT | --hwnd 0xHEX   cover the window with the overlay
                      [--passthrough]               delay line without AI (capture -> overlay)
                      [--factor 2|3|4] [--model ID] [--backend nv|dml|cpu]

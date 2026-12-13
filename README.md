@@ -6,6 +6,8 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 > **New in 1.3:** **FSR 1 sharpening** on any graphics card, with a 0–200% slider and Low / Medium / High presets, and FSR 1 upscaling for the fullscreen crop. The interface now speaks **25 European languages** and comes in **9 colour themes**; both switch at once, also while a video plays.
 >
+> **1.3.1:** scene cuts are recognised in a browser window as well, also between two shots of one set, so a music video no longer shows morphed in-between frames at its cuts.
+>
 > **Since 1.2:** the output matches your display's refresh rate by default (144, 165, 240 Hz or any other), HDR displays show the right brightness, and the app tells you why the output is below target. The **Benchmark** button measures your card in about a minute: [results so far](docs/benchmarks.md).
 
 ![The main window while a film plays at 200 FPS, with FSR 1 sharpening](docs/images/main-window.png)

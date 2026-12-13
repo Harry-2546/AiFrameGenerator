@@ -58,8 +58,13 @@ public sealed unsafe class FrameAnalyzer : IDisposable
     private ID3D11Texture2D? _staging;
     private float[] _lumaCur = [], _lumaPrev = [], _lumaAccepted = [];
     private bool _hasAccepted;
+    private readonly InterpolatIt.Timing.SceneCutTracker _cuts = new();
     private int _current;
     private bool _hasPrevious;
+
+    /// <summary>Diagnostics: receives what the scene-cut check sees for every used frame (see
+    /// <see cref="InterpolatIt.Core.Pipeline.EngineOptions.CutTracePath"/>).</summary>
+    public BinaryWriter? CutTrace { get; set; }
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -105,6 +110,7 @@ public sealed unsafe class FrameAnalyzer : IDisposable
         _lumaPrev = new float[TilesX * TilesY];
         _lumaAccepted = new float[TilesX * TilesY];
         _hasPrevious = _hasAccepted = false;
+        _cuts.Clear();
     }
 
     /// <summary>Forget the previous frame (after a pause, a seek or a source change).</summary>
@@ -112,11 +118,19 @@ public sealed unsafe class FrameAnalyzer : IDisposable
 
     /// <summary>
     /// Notes that the frame analysed last is used, and returns whether a scene cut separates it from the frame used
-    /// before it. Frames that were analysed and then dropped in between do not hide a cut.
+    /// before it. Frames that were analysed and then dropped in between do not hide a cut. Only the part of the window
+    /// that plays the video counts (see <see cref="InterpolatIt.Timing.SceneCutTracker"/>).
     /// </summary>
     public bool AcceptAndCheckCut()
     {
-        bool cut = _hasAccepted && InterpolatIt.Timing.SceneCutDetector.IsCut(_lumaAccepted, _lumaCur, TilesX, TilesY);
+        bool cut = _hasAccepted && _cuts.IsCut(_lumaAccepted, _lumaCur, TilesX, TilesY);
+        if (CutTrace is { } trace)
+        {
+            // Replayed by "InterpolatIt.Cli cut-replay": width, height, compared, cut, then the tile brightness.
+            trace.Write(TilesX); trace.Write(TilesY);
+            trace.Write(_hasAccepted); trace.Write(cut);
+            foreach (float v in _lumaCur.AsSpan(0, TilesX * TilesY)) trace.Write(v);
+        }
         _lumaCur.CopyTo(_lumaAccepted, 0);
         _hasAccepted = true;
         return cut;

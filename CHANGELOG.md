@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+- **Scene cuts in a browser window.** At the cuts of a video watched in a browser window (not fullscreen), the two shots were often morphed into each other: for a moment a distorted mix of both was shown, and the picture seemed to jump (reported on a YouTube music video at 200 FPS). The cut check compared the whole window, and the page around the player (title, recommendations, comments) stays the same at a cut, so two different shots looked alike. It now compares only the tiles that play the video: those that changed in at least 5% of the recent frames. A hover effect, the mouse pointer or a thumbnail that plays for a moment does not count.
+- **Cuts between shots of one set.** Two shots of the same set (the same wall and table, other people, as in many music videos) correlate well even within the player. Such a cut is now also recognised by how suddenly most of the video changes at once: at least a fifth of it strongly, at least four times as much as between the frames just before, and not explained by a small shift (a pan) or a change of brightness (a flash, a light switched on).
+- Measured on 47 seconds of a music video in a 3440×1392 browser window, with 24 cuts: the app found 1 of them before, now all 24, and no cut where there was none. On the screen, at 200 FPS, 40 seconds of the same video showed 21 morphed frames at 23 cuts before, and none at 17 cuts now.
+- Command line: `--cut-trace FILE` in the app writes what the cut check sees, and `InterpolatIt.Cli cut-replay --file FILE` replays it through the current check.
+
 ## 1.3.0
 
 - **FSR 1 sharpening.** AMD FidelityFX Super Resolution 1 sharpening (RCAS) of the picture the overlay shows, on any graphics card. It is off by default. A slider sets the strength from 0 to 100%, FSR's own range, and further up to 200% for videos that want more: there the change of FSR's strongest setting is enlarged, which adds halos and noise, and the window says so. Low, Medium and High set 25, 50 and 80%. It can be switched and adjusted while frame generation runs, takes effect from the next frame, and also works on its own with frame generation off. The status block shows the time it takes on the graphics card, measured with Direct3D timestamp queries. Measured on an RTX 2080 SUPER: 0.05 to 0.09 ms per frame. Suggested on Reddit.

@@ -41,6 +41,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// Videos\Interpolate-it).</summary>
     public string? RecordPath { get; init; }
 
+    /// <summary><c>--cut-trace FILE</c>: write what the scene-cut check sees, to replay it (diagnostics).</summary>
+    public string? CutTracePath { get; init; }
+
     /// <summary><c>--no-settings</c>: start from the defaults and save nothing (a check must not depend on, or
     /// change, what the user chose last time).</summary>
     public bool NoSettings { get; init; }
@@ -88,6 +91,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             FilterDuplicates = args.Contains("--filter-duplicates", StringComparer.OrdinalIgnoreCase),
             DiagnosticInterval = Math.Clamp(diagnosticInterval, 1, 60),
             RecordPath = Value("record"),
+            CutTracePath = Value("cut-trace"),
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),
             Enhance = args.Any(a => a.Equals("--enhance", StringComparison.OrdinalIgnoreCase)),
             RenderWindowsTo = Value("render-windows"),

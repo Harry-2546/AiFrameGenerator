@@ -89,6 +89,10 @@ public sealed class EngineOptions
     /// standard error, one line each. Diagnostics only.</summary>
     public bool TraceEvents { get; init; }
 
+    /// <summary>Diagnostics: write what the scene-cut check sees (the tile brightness of every used frame and the
+    /// decision) to this file, to replay it with <c>InterpolatIt.Cli cut-replay</c>. Null writes nothing.</summary>
+    public string? CutTracePath { get; init; }
+
     /// <summary>Diagnostics: capture 16-bit frames (as for a display in HDR) whatever the display, to check the
     /// conversion back to 8 bits on an SDR display, where the result must equal an 8-bit capture.</summary>
     public bool ForceHdrCapture { get; init; }

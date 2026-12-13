@@ -75,6 +75,9 @@ public sealed partial class InterpolationSession
         using var store = new FrameStore(ctx.Gpu, realCapacity: Math.Max(12, manualCapacity),
             generatedCapacity: Math.Max(16, manualCapacity));
         using var analyzer = new FrameAnalyzer(ctx.Gpu);
+        using var cutTrace = Options.CutTracePath is string tracePath
+            ? new BinaryWriter(new FileStream(tracePath, FileMode.Create, FileAccess.Write, FileShare.Read)) : null;
+        analyzer.CutTrace = cutTrace;
         using var synthesizer = new Synthesizer(ctx.Gpu);
         using var upscaler = new UpscalePipeline(ctx);
         var estimator = new CadenceEstimator(ctx.Clock.Period);

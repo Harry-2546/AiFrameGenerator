@@ -497,6 +497,7 @@ public partial class MainWindow : Window
             FsrZoom = FsrZoomSwitch.IsChecked == true,
             DetectSceneChanges = SceneSwitch.IsChecked == true,
             FilterDuplicates = DuplicateSwitch.IsChecked == true,
+            CutTracePath = _startup.CutTracePath,
             BackendId = "dml",
             StrictGpu = true,
             AdapterLuid = SelectedGpu?.Luid,
