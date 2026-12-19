@@ -112,6 +112,24 @@ public sealed class EngineStats
 
     /// <summary>Measured display refresh rate, or zero when no measurement is available.</summary>
     public double RefreshHz { get; internal set; }
+
+    /// <summary>The refresh rate Windows has set for the display the window is on, or zero when unknown. With displays
+    /// of different rates it can be lower than <see cref="RefreshHz"/>: Windows draws all of them at the rate of the
+    /// fastest one, and the slower one leaves pictures out.</summary>
+    public int DisplayHz { get; internal set; }
+
+    /// <summary>New pictures per second the window's display can show, where that is less than Windows draws.</summary>
+    private double DisplayLimit => LimitOf(RefreshHz, DisplayHz);
+
+    internal static double LimitOf(double refreshHz, int displayHz)
+        // Windows gives whole numbers (59.94 Hz as 59), so a small difference is none.
+        => displayHz > 0 && refreshHz > Math.Max(1.03 * displayHz, displayHz + 1.5) ? displayHz : double.PositiveInfinity;
+
+    /// <summary><see cref="TargetFps"/>, or what the window's display can show of it.</summary>
+    public double VisibleTargetFps => Math.Min(TargetFps, DisplayLimit);
+
+    /// <summary><see cref="RefreshHz"/>, or the rate of the window's display where that is a slower one.</summary>
+    public double VisibleRefreshHz => Math.Min(RefreshHz, DisplayLimit);
     public double DelayMs { get; internal set; }
     public double InferenceMs { get; internal set; }
     public int Lag { get; internal set; } = 2;
@@ -181,8 +199,13 @@ public sealed class EngineStats
     /// <summary>What the fullscreen presentation crop is applying or waiting for, if requested.</summary>
     public string? CropStatus { get => _cropStatus; internal set => _cropStatus = value; }
 
-    /// <summary>Overlay frames per second observed in DXGI frame statistics, or zero without recent confirmation.</summary>
-    public double ActualFps => Displayed.Rate();
+    /// <summary>Seconds of presents the latest frame statistics covered at once. Next to nothing on the main display;
+    /// for a second one Windows updates them only every few tenths of a second.</summary>
+    internal double StatisticsSpan { get; set; }
+
+    /// <summary>Overlay frames per second observed in DXGI frame statistics, as far as the window's display can show
+    /// them, or zero without recent confirmation.</summary>
+    public double ActualFps => Math.Min(Displayed.Rate(1 + 1.5 * Math.Min(StatisticsSpan, 2)), DisplayLimit);
 
     /// <summary>One line with the counters that explain how a session is going (for logs).</summary>
     public string Diagnostics()
@@ -200,7 +223,8 @@ public sealed class EngineStats
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
-            $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
+            $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(double.IsFinite(DisplayLimit) ? $" | on a {DisplayHz} Hz display" : "")}" +
+            $"{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
             $"{cleanUp}{upscale}{fsr}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }

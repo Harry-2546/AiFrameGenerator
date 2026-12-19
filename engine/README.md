@@ -198,7 +198,7 @@ Everything is checked against what actually reaches the screen, not against what
   picture, with the bar where its timestamp says it is; and (with the pattern's `--beep` option) is the sound
   there, as long as the picture, with the beeps where the picture shows them?
 - `dotnet test` — the timing library (cadence lock, pacing, scheduling) against synthetic timestamps.
-- `InterpolatIt.Cli run --title <text> --factor 2 [--hud] [--enhance] [--log pacing.csv] [--trace]` — the engine without the UI.
+- `InterpolatIt.Cli run --title <text> --factor 2 [--hud [top-right]] [--enhance] [--log pacing.csv] [--trace]` — the engine without the UI.
 - `tools\run-offscreen.ps1` — the engine on a test pattern parked beyond the edge of the screen, for checks
   of the engine's own numbers while the desktop is in use.
 

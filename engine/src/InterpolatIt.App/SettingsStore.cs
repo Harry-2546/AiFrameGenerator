@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using InterpolatIt.Core.Presentation;
 
 namespace InterpolatIt.App;
 
@@ -38,6 +40,12 @@ internal sealed class Settings
 
     /// <summary>Enlarge a fullscreen crop with AMD FSR 1 instead of bilinear filtering.</summary>
     public bool FsrZoom { get; set; }
+
+    /// <summary>The fps readout in a corner of the picture, off by default.</summary>
+    public bool ShowFps { get; set; }
+
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public HudCorner FpsCorner { get; set; }
 
     /// <summary>The window's size when the user last resized it (device-independent pixels); null: fit the content.</summary>
     public double? WindowWidth { get; set; }

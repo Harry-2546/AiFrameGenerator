@@ -22,9 +22,9 @@ public partial class MainWindow
         var (since, before) = _lateHistory.Peek();
         double seconds = (now - since).TotalSeconds;
         if (stats.State != EngineState.Interpolating || seconds < ShortfallWindow - 1) return null;
-        return Shortfall.Explain(new ShortfallInput(stats.TargetFps, stats.ActualFps, late - before, seconds,
+        return Shortfall.Explain(new ShortfallInput(stats.VisibleTargetFps, stats.ActualFps, late - before, seconds,
             stats.Preparation is not null, stats.InferenceMs, stats.Generated.Rate(), _gpu.Available ? _gpu.LoadPercent : null,
-            stats.RefreshHz, _display?.RefreshHz ?? 0, stats.Presented.Rate()));
+            stats.VisibleRefreshHz, stats.DisplayHz, stats.Presented.Rate()));
     }
 
     /// <summary>
@@ -38,7 +38,7 @@ public partial class MainWindow
         text.AppendLine("system: " + CreateReport().ToJson());
         text.AppendLine($"settings: cadence {SelectedCadence?.Label}, multiplier {SelectedFactor}x, model {SelectedModel.Id}, " +
                         $"profile {SelectedTag(ProfileList)}, engine {SelectedTag(EngineList)}, frame generation {FrameGeneration}, " +
-                        $"upscaling {UpscaleSwitch.IsChecked == true}, sharpening {SharpenAmount:P0}, fsr zoom {FsrZoomSwitch.IsChecked == true}, scene changes {SceneSwitch.IsChecked == true}, duplicates {DuplicateSwitch.IsChecked == true}");
+                        $"upscaling {UpscaleSwitch.IsChecked == true}, sharpening {SharpenAmount:P0}, fsr zoom {FsrZoomSwitch.IsChecked == true}, scene changes {SceneSwitch.IsChecked == true}, duplicates {DuplicateSwitch.IsChecked == true}, fps readout {HudSwitch.IsChecked == true}");
         text.AppendLine("status: " + string.Join(" | ", new[] { StateText.Text, $"source {SourceText.Text} generated {GeneratedText.Text} actual {ActualText.Text}",
             DetailText.Text, EffectsText.Text, GpuText.Text }.Where(part => !string.IsNullOrWhiteSpace(part))).Replace('\n', ' '));
         if (_logPath is string path)

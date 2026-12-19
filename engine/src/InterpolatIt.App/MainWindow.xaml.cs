@@ -25,7 +25,7 @@ public partial class MainWindow : Window
 
     private sealed record GpuChoice(GpuInfo? Info, bool Automatic)
     {
-        public string Label => Info is null ? Loc.T("gpu.none") : Automatic ? Loc.T("gpu.automatic", Info.Name.Replace("NVIDIA ", "")) : Info.Name;
+        public string Label => Info is null ? Loc.T("gpu.none") : Automatic ? Loc.T("gpu.automatic", Info.Label.Replace("NVIDIA ", "")) : Info.Label;
     }
 
     /// <summary>An output cadence: the display's own rate, the source times the multiplier, or a fixed rate.</summary>
@@ -99,11 +99,15 @@ public partial class MainWindow : Window
         SharpenSwitch.IsChecked = _settings.Sharpening || _startup.Sharpen is not null;
         SharpenSlider.Value = Math.Clamp(_startup.Sharpen ?? _settings.SharpeningStrength, 0, 200);
         ShowSharpening();
+        HudSwitch.IsChecked = _settings.ShowFps || _startup.FpsCorner is not null;
+        SelectTag(HudList, (_startup.FpsCorner ?? _settings.FpsCorner).ToString());
+        HudList.IsEnabled = HudSwitch.IsChecked == true;
         // Automatic is the fastest card: Windows lists the high-performance adapter first.
         _cards = GpuDevice.List();
         var gpus = new[] { new GpuChoice(_cards.FirstOrDefault(), true) }.Concat(_cards.Select(card => new GpuChoice(card, false))).ToArray();
         GpuList.ItemsSource = gpus;
-        GpuList.SelectedItem = gpus.FirstOrDefault(choice => !choice.Automatic && choice.Info!.Id == _settings.Gpu) ?? gpus[0];
+        GpuList.SelectedItem = gpus.FirstOrDefault(choice => !choice.Automatic && choice.Info!.Id == _settings.Gpu)
+            ?? gpus.FirstOrDefault(choice => !choice.Automatic && choice.Info!.Model == _settings.Gpu) ?? gpus[0];
         SelectTag(EngineList, _startup.Engine ?? _settings.Engine);
         ApplyHardware();
         RefreshWindows();
@@ -266,7 +270,7 @@ public partial class MainWindow : Window
         string engines = _tensorRtCapability is null ? "DirectML" : "TensorRT, DirectML";
         var lines = new List<string>
         {
-            $"{gpu.Name}  ·  {gpu.VramMiB / 1024.0:F0} GB  ·  {Loc.T("system.driver", report.Nvidia?.Driver ?? gpu.DriverVersion ?? Loc.T("system.unknown"))}  ·  {engines}",
+            $"{gpu.Name}  ·  {GpuMemory.Label(gpu.VramMiB)}  ·  {Loc.T("system.driver", report.Nvidia?.Driver ?? gpu.DriverVersion ?? Loc.T("system.unknown"))}  ·  {engines}",
         };
         if (report.Nvidia is { } n)
             lines.Add(string.Join("  ·  ", new[]
@@ -316,6 +320,19 @@ public partial class MainWindow : Window
         if (_session is { } session) session.Sharpening = SharpenAmount;
     }
 
+    /// <summary>The fps readout to draw into the picture, or null for none.</summary>
+    private HudOptions? SelectedHud => HudSwitch.IsChecked == true ? new HudOptions(SelectedCorner) : null;
+    private HudCorner SelectedCorner => Enum.Parse<HudCorner>(SelectedTag(HudList));
+
+    /// <summary>A running session shows, moves or hides the readout from its next frame on.</summary>
+    private void Hud_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        HudList.IsEnabled = HudSwitch.IsChecked == true;
+        SaveSettings();
+        if (_session is { } session) session.Hud = SelectedHud;
+    }
+
     private static string? FsrStatus(InterpolationSession session, EngineStats stats)
     {
         if (stats.FsrProblem is string problem) return Loc.T("fsr.notUsed", problem);
@@ -351,7 +368,7 @@ public partial class MainWindow : Window
     private void ApplyHardware()
     {
         var gpu = SelectedGpu;
-        _gpu.Select(gpu?.VendorId ?? 0, gpu?.DeviceId ?? 0);
+        _gpu.Select(gpu?.VendorId ?? 0, gpu?.DeviceId ?? 0, gpu?.PciBus);
         _tensorRtCapability = gpu is { IsNvidia: true } ? TensorRtInstallation.SupportedCapability(gpu.Luid) : null;
         if (gpu is null || !GpuClassifier.Engines(GpuClassifier.Classify(gpu.VendorId, gpu.Name)).Contains(GpuClassifier.TensorRt))
             _tensorRtCapability = null;
@@ -415,6 +432,8 @@ public partial class MainWindow : Window
         _settings.FsrZoom = FsrZoomSwitch.IsChecked == true;
         _settings.Sharpening = SharpenSwitch.IsChecked == true;
         _settings.SharpeningStrength = (int)Math.Round(SharpenSlider.Value);
+        _settings.ShowFps = HudSwitch.IsChecked == true;
+        _settings.FpsCorner = SelectedCorner;
         _settings.Theme = Themes.Current.Key;
         _settings.Language = Loc.Instance.Language;
         RememberSize();
@@ -495,6 +514,7 @@ public partial class MainWindow : Window
             RemoveBlackBars = BlackBarsSwitch.IsChecked == true,
             Sharpening = SharpenAmount,
             FsrZoom = FsrZoomSwitch.IsChecked == true,
+            Hud = SelectedHud,
             DetectSceneChanges = SceneSwitch.IsChecked == true,
             FilterDuplicates = DuplicateSwitch.IsChecked == true,
             CutTracePath = _startup.CutTracePath,
@@ -565,7 +585,7 @@ public partial class MainWindow : Window
     {
         WindowList.IsEnabled = RefreshButton.IsEnabled = OptionsGrid.IsEnabled = !active && !busy;
         PictureGrid.IsEnabled = FilterGrid.IsEnabled = HardwareGrid.IsEnabled = !active && !busy;
-        FeatureGrid.IsEnabled = SharpenGrid.IsEnabled = !busy;
+        FeatureGrid.IsEnabled = SharpenGrid.IsEnabled = HudGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
         BenchmarkButton.IsEnabled = !active && !busy;
         _controlsActive = active;
@@ -663,16 +683,16 @@ public partial class MainWindow : Window
             string requested = stats.RequestedTargetFps is int fps ? " " + Loc.T("detail.requested", fps)
                 : stats.FollowsDisplay && stats.TargetNote is null ? " " + Loc.T("detail.displayRate") : "";
             string limited = stats.TargetFpsLimited ? " · " + Loc.T("detail.limited") : "";
-            string displayRate = stats.RefreshHz > 0 ? Loc.T("detail.displayHz", stats.RefreshHz.ToString("F1", CultureInfo.InvariantCulture)) : Loc.T("detail.noRefresh");
+            string displayRate = stats.RefreshHz > 0 ? Loc.T("detail.displayHz", stats.VisibleRefreshHz.ToString("F1", CultureInfo.InvariantCulture)) : Loc.T("detail.noRefresh");
             string loadLimited = !session.Options.Passthrough && stats.State == EngineState.Interpolating &&
-                stats.TargetFps > 0 && actual > 0 && actual < stats.TargetFps * 0.90
+                stats.TargetFps > 0 && actual > 0 && actual < stats.VisibleTargetFps * 0.90
                 ? " · " + Loc.T("detail.belowTarget") : "";
             string pipelineLabel = session.Options.Passthrough ? Loc.T("detail.capture")
                 : $"{stats.Backend}  ·  {stats.Model}  ·  {Loc.T("detail.inference", stats.InferenceWidth, stats.InferenceHeight)}";
             string? idle = stats.State == EngineState.Waiting && stats.Arrived.Rate() <= 0 ? Loc.T("detail.noFrames") : null;
             DetailText.Text = stats.Message ?? idle ?? $"{pipelineLabel}  ·  {resolution}\n"
                 + Loc.T("detail.timing", timing, stats.InferenceMs.ToString("F1", CultureInfo.InvariantCulture), stats.DelayMs.ToString("F1", CultureInfo.InvariantCulture)) + "\n"
-                + $"{displayRate}  ·  {Loc.T("detail.target", Rate(stats.TargetFps))}{requested}{limited}{loadLimited}\n"
+                + $"{displayRate}  ·  {Loc.T("detail.target", Rate(stats.VisibleTargetFps))}{requested}{limited}{loadLimited}\n"
                 + Loc.T("detail.counts", stats.SceneCuts, stats.Duplicates, stats.LatePresents + stats.StaleDropped + stats.Misses);
             EffectsText.Text = string.Join("\n", new[] {
                 stats.Preparation,

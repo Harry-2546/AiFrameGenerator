@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text;
+using InterpolatIt.Core.Hardware;
 using InterpolatIt.Core.Pipeline;
 
 namespace InterpolatIt.Core.Benchmark;
@@ -64,7 +65,7 @@ public sealed record BenchmarkReport(string AppVersion, string Windows, string G
     public string ToText()
     {
         var text = new StringBuilder();
-        text.AppendLine($"{Gpu}  ·  {VramMiB / 1024.0:F0} GB  ·  driver {Driver}");
+        text.AppendLine($"{Gpu}  ·  {GpuMemory.Label(VramMiB)}  ·  driver {Driver}");
         text.AppendLine($"{Display}  ·  Windows {Windows}  ·  app {AppVersion}");
         text.AppendLine($"Test film {WindowWidth} × {WindowHeight} at {F(BenchmarkPattern.FramesPerSecond, "0")} FPS");
         foreach (var stage in Stages)
@@ -93,7 +94,7 @@ public sealed record BenchmarkReport(string AppVersion, string Windows, string G
     public string ToMarkdown()
     {
         var md = new StringBuilder();
-        md.AppendLine($"**{Gpu}**, {VramMiB / 1024.0:F0} GB, driver {Driver}  ");
+        md.AppendLine($"**{Gpu}**, {GpuMemory.Label(VramMiB)}, driver {Driver}  ");
         md.AppendLine($"{Display}, Windows {Windows}, app {AppVersion}  ");
         md.AppendLine($"Test film {WindowWidth} × {WindowHeight}, {F(BenchmarkPattern.FramesPerSecond, "0")} FPS");
         md.AppendLine();
@@ -204,8 +205,14 @@ public static class BenchmarkPlan
 {
     public const string ModelId = "rife-v4.6";
 
-    /// <summary>The inference size limit of the Balanced profile.</summary>
+    /// <summary>The inference size limit of the Balanced profile. TensorRT runs at exactly this size.</summary>
     public const int MaxInferencePixels = 832 * 448;
+
+    /// <summary>
+    /// The size DirectML runs at. It is fixed: otherwise it follows the captured picture, which includes the title
+    /// bar, and a display set to 250% or more has one tall enough for 768 × 512, 14% more work than anyone else's.
+    /// </summary>
+    public static readonly (int Width, int Height) DirectMlSize = (768, 448);
 
     /// <summary>Seconds the engine runs before measuring, and seconds measured.</summary>
     public const double SettleSeconds = 4, MeasureSeconds = 15;

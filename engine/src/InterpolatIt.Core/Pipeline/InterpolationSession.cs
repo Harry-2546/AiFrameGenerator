@@ -54,8 +54,12 @@ public sealed partial class InterpolationSession : IDisposable
         set => _ctx.Sharpening = Math.Clamp(value, 0f, Presentation.FsrSharpener.MaxAmount);
     }
 
-    /// <summary>Shows or hides the fps readout in the overlay.</summary>
-    public bool HudVisible { get; set; }
+    /// <summary>The fps readout in the overlay, or null to hide it. Takes effect at the next present.</summary>
+    public HudOptions? Hud
+    {
+        get => _hudOptions;
+        set => _hudOptions = value;
+    }
 
     public bool IsRunning => !_ctx.Stop.IsCancellationRequested;
     public string? StopReason => _ctx.StopReason;
@@ -168,7 +172,7 @@ public sealed partial class InterpolationSession : IDisposable
         _ctx.Enhance = options.Enhance;
         _ctx.Upscale = options.Upscale;
         _ctx.Sharpening = Math.Clamp(options.Sharpening, 0f, Presentation.FsrSharpener.MaxAmount);
-        HudVisible = options.ShowHud;
+        _hudOptions = options.Hud;
         _hud = new Hud(gpu);
         _ctx.DrawHud = DrawHud;
         _ctx.StopRequested += () => Stopped?.Invoke(_ctx.StopReason ?? "stopped");
@@ -187,24 +191,31 @@ public sealed partial class InterpolationSession : IDisposable
     }
 
     private readonly Hud _hud;
+    private volatile HudOptions? _hudOptions;
+    private HudOptions? _hudDrawn;
     private double _hudNextUpdate;
+    private int _hudScale = 2;
 
     /// <summary>
     /// Draws the fps readout into the back buffer. Runs on the presenter thread under the GPU lock, just before
     /// Present; the text is refreshed four times per second.
     /// </summary>
-    private void DrawHud(WindowSwapChain chain)
+    private void DrawHud(WindowSwapChain chain, bool fullscreen)
     {
-        if (!HudVisible) return;
+        if (_hudOptions is not { } options) return;
         double now = Qpc.Now;
-        if (now >= _hudNextUpdate)
+        if (now >= _hudNextUpdate || options != _hudDrawn)
         {
             _hudNextUpdate = now + 0.25;
+            _hudDrawn = options;
+            _hudScale = Presentation.Hud.ScaleFor(User32.GetDpiForWindow(_ctx.Overlay.Handle), chain.Height);
             var s = _ctx.Stats;
-            _hud.SetText(Hud.FpsLines(s.SourceFps, s.TargetFps, s.ActualFps), scale: chain.Height >= 1600 ? 3 : 2);
+            _hud.SetText(options.Detailed
+                ? Presentation.Hud.FpsLines(s.SourceFps, s.VisibleTargetFps, s.ActualFps)
+                : Presentation.Hud.CompactLine(s.SourceFps, s.VisibleTargetFps, s.ActualFps, generating: !Options.Passthrough), _hudScale);
         }
-        // Inside the client area of a normal window: below a title bar, clear of the rounded corner.
-        _hud.Draw(chain.BackBuffer, chain.Width, chain.Height, 16, Math.Min(48, Math.Max(0, chain.Height - 82)));
+        var (x, y) = Presentation.Hud.Place(options.Corner, chain.Width, chain.Height, _hud.Width, _hud.Height, _hudScale, fullscreen);
+        _hud.Draw(chain.BackBuffer, chain.Width, chain.Height, x, y);
     }
 
     /// <summary>Refreshes between a frame's own time on the glass and its copy in the overlay (delay line).</summary>

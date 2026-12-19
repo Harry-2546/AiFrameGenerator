@@ -60,8 +60,9 @@ internal sealed class SessionContext
     /// overlay presents, and the window's own frames while the overlay has stepped aside.</summary>
     public volatile Recording.Mp4Recorder? Recorder;
 
-    /// <summary>Draws the fps readout into the back buffer; called under the GPU lock just before Present.</summary>
-    public Action<WindowSwapChain>? DrawHud { get; set; }
+    /// <summary>Draws the fps readout into the back buffer; called under the GPU lock just before Present, with
+    /// whether the target is fullscreen.</summary>
+    public Action<WindowSwapChain, bool>? DrawHud { get; set; }
 
     public string? StopReason { get; private set; }
     public bool Failed { get; private set; }

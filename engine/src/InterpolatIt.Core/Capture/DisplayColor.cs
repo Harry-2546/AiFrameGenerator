@@ -137,23 +137,34 @@ public sealed record DisplayColor(bool Hdr, double SdrWhiteNits)
 }
 
 /// <summary>
-/// Reads <see cref="DisplayColor"/> for a window every two seconds on a thread pool timer, so that the pipeline sees
-/// HDR switched on or off (or the window moved to another display) without spending its own time on it.
+/// Reads <see cref="DisplayColor"/> and the refresh rate of a window's display every two seconds on a thread pool
+/// timer, so that the pipeline sees HDR switched on or off (or the window moved to another display) without spending
+/// its own time on it.
 /// </summary>
 public sealed class DisplayColorWatch : IDisposable
 {
     private readonly nint _window;
     private readonly Timer _timer;
-    private volatile DisplayColor _current;
+    private volatile DisplayColor _current = DisplayColor.Sdr;
+    private volatile int _refreshHz;
 
     public DisplayColorWatch(nint window)
     {
         _window = window;
-        _current = DisplayColor.Of(window);
-        _timer = new Timer(_ => _current = DisplayColor.Of(_window), null, 2000, 2000);
+        Read();
+        _timer = new Timer(_ => Read(), null, 2000, 2000);
+    }
+
+    private void Read()
+    {
+        _current = DisplayColor.Of(_window);
+        _refreshHz = Hardware.Displays.RefreshRate(_window);
     }
 
     public DisplayColor Current => _current;
+
+    /// <summary>The refresh rate set for that display, or 0 when it cannot be read.</summary>
+    public int RefreshHz => _refreshHz;
 
     public void Dispose() => _timer.Dispose();
 }

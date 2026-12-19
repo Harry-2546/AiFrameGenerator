@@ -18,6 +18,9 @@ The language and the colour theme can be chosen at the bottom of the window.
 "FSR 1 sharpening" (off by default) sharpens the picture on any graphics card. The slider, or Low, Medium and High,
 set how strongly (0-100 %; up to 200 % for more, with halos and noise). It can be changed while the video plays.
 
+"Show FPS on the video" (off by default) shows the source's FPS and the FPS that reaches the screen in a corner of the
+picture.
+
 The first time a model and picture size is used with TensorRT, it is compiled for the card in the background. This takes
 one or two minutes, and the video keeps playing on DirectML meanwhile.
 

@@ -29,6 +29,16 @@ public class BenchmarkTests
     }
 
     [Fact]
+    public void DirectML_does_the_same_work_on_every_display()
+    {
+        // The captured test window includes its title bar, which is taller at 250% scaling. An RTX 5090 was measured at
+        // 768 × 512 for that reason, all others at 768 × 448.
+        Assert.Equal((768, 448), InferenceSizing.For(1282, 752, BenchmarkPlan.MaxInferencePixels));
+        Assert.Equal((768, 512), InferenceSizing.For(1284, 799, BenchmarkPlan.MaxInferencePixels));
+        Assert.Equal((768, 448), BenchmarkPlan.DirectMlSize);
+    }
+
+    [Fact]
     public void The_benchmark_model_is_in_the_registry()
     {
         Assert.NotNull(ModelCatalog.Current.Find(BenchmarkPlan.ModelId));

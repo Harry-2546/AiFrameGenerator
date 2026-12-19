@@ -320,9 +320,9 @@ public sealed partial class InterpolationSession
                             enhanceSize = (0, 0);
                             untouchedId = -1;
                             stats.Enhancing = false;
-                            var (iw, ih) = tensorRt is null
+                            var (iw, ih) = Options.InferenceSize ?? (tensorRt is null
                                 ? InferenceSizing.For(w, h, maxPixels, chosen.Multiple)
-                                : InferenceSizing.ForCompiled(w, h, maxPixels, chosen.Multiple);
+                                : InferenceSizing.ForCompiled(w, h, maxPixels, chosen.Multiple));
                             if (iw != inferenceWidth || ih != inferenceHeight)
                             {
                                 // The networks are per inference size. Which one is needed shows once the
@@ -775,7 +775,7 @@ public sealed partial class InterpolationSession
     /// </summary>
     private static double EpsilonFor(ModelInfo model) => Math.Clamp(model.MinTimestep - 0.005, 0.02, 0.2);
 
-    /// <summary>Keeps the capture format and the HDR scale in step with the source window's display.</summary>
+    /// <summary>Keeps the capture format, the HDR scale and the display's rate in step with the source window's display.</summary>
     private void FollowDisplayColor(DisplayColorWatch color, WgcCapture capture, FrameStore store)
     {
         DisplayColor current = color.Current;
@@ -787,6 +787,7 @@ public sealed partial class InterpolationSession
         store.CaptureScale = current.CaptureScale;
         _ctx.Stats.Hdr = current.Hdr;
         _ctx.Stats.SdrWhiteNits = current.Hdr ? current.SdrWhiteNits : 0;
+        _ctx.Stats.DisplayHz = color.RefreshHz;
     }
 
     private readonly double _traceStart = Qpc.Now;

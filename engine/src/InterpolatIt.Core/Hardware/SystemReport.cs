@@ -10,11 +10,14 @@ namespace InterpolatIt.Core.Hardware;
 public sealed record GpuReport(string Name, string VendorId, string DeviceId, long VramMiB, string? DriverVersion, GpuClass Class,
     IReadOnlyList<string> Engines)
 {
+    /// <summary>The PCI bus the card is on: it tells two cards of the same model apart.</summary>
+    public uint? PciBus { get; init; }
+
     public static GpuReport From(GpuInfo gpu)
     {
         var kind = GpuClassifier.Classify(gpu.VendorId, gpu.Name);
         return new GpuReport(gpu.Name, gpu.VendorId.ToString("X4"), gpu.DeviceId.ToString("X4"), gpu.VramBytes >> 20, gpu.DriverVersion,
-            kind, GpuClassifier.Engines(kind));
+            kind, GpuClassifier.Engines(kind)) { PciBus = gpu.PciBus };
     }
 }
 
@@ -57,19 +60,27 @@ public static class Displays
     /// <summary>The display that shows most of a window, or null when it cannot be read.</summary>
     public static DisplayReport? Of(nint window)
     {
+        if (ModeOf(window) is not var (device, mode)) return null;
+        var color = Capture.DisplayColor.Of(window);
+        return new DisplayReport(device, (int)mode.Width, (int)mode.Height, (int)mode.Frequency)
+        {
+            Hdr = color.Hdr,
+            SdrWhiteNits = color.Hdr ? (int)Math.Round(color.SdrWhiteNits) : 0,
+        };
+    }
+
+    /// <summary>The refresh rate Windows has set for the display that shows most of a window, or 0 when it cannot be read.</summary>
+    public static int RefreshRate(nint window) => ModeOf(window) is var (_, mode) ? (int)mode.Frequency : 0;
+
+    private static (string Device, DEVMODEW Mode)? ModeOf(nint window)
+    {
         if (window == 0) return null;
         var info = new MONITORINFOEXW { Size = (uint)Marshal.SizeOf<MONITORINFOEXW>() };
         nint monitor = User32.MonitorFromWindow(window, User32.MONITOR_DEFAULTTONEAREST);
         if (monitor == 0 || !User32.GetMonitorInfoW(monitor, ref info)) return null;
         var mode = new DEVMODEW { Size = (ushort)Marshal.SizeOf<DEVMODEW>() };
         // A frequency of 0 or 1 means "the hardware's default", which says nothing.
-        if (!EnumDisplaySettingsW(info.Device, -1, ref mode) || mode.Frequency <= 1) return null;
-        var color = Capture.DisplayColor.Of(window);
-        return new DisplayReport(info.Device, (int)mode.Width, (int)mode.Height, (int)mode.Frequency)
-        {
-            Hdr = color.Hdr,
-            SdrWhiteNits = color.Hdr ? (int)Math.Round(color.SdrWhiteNits) : 0,
-        };
+        return EnumDisplaySettingsW(info.Device, -1, ref mode) && mode.Frequency > 1 ? (info.Device, mode) : null;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 220, CharSet = CharSet.Unicode)]

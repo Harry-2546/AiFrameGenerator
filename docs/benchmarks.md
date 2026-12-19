@@ -11,14 +11,14 @@ The **Benchmark** button in the main window measures how a graphics card runs fr
 3. Each engine runs 4 seconds to settle and is then measured for 15 seconds. The first TensorRT run on a card compiles the network once, which can take a few minutes. Later runs start in seconds.
 4. The test window closes and the result is shown.
 
-The settings are fixed: RIFE 4.6, the Balanced inference size (at most 832 × 448), scene detection on. The output rate is the highest fixed rate up to 120 FPS that the display shows evenly (60 on 60 Hz, 72 on 144 Hz, 100 on 200 Hz, 120 on 120 and 240 Hz). Where none fits, such as on 75 or 165 Hz displays, the automatic 2× multiplier is used.
+The settings are fixed: RIFE 4.6, the Balanced inference size (832 × 448 with TensorRT, 768 × 448 with DirectML), scene detection on. The output rate is the highest fixed rate up to 120 FPS that the display shows evenly (60 on 60 Hz, 72 on 144 Hz, 100 on 200 Hz, 120 on 120 and 240 Hz). Where none fits, such as on 75 or 165 Hz displays, the automatic 2× multiplier is used.
 
 ## What the numbers mean
 
 | Column | Meaning |
 |---|---|
 | AI ms (p95) | Median time the card needs for the AI part of one in-between frame, and the time 95 % of frames stay under. Lower is better. |
-| Inference size | The picture size the network runs at. TensorRT and DirectML can round it differently. |
+| Inference size | The picture size the network runs at. Until 1.3.1 the one of DirectML depended on the height of the test window's title bar. |
 | Room (FPS) | 1000 / AI ms: about how many in-between frames per second the card could compute at this size. |
 | Target / Shown | The output rate asked for, and the rate Windows confirmed as shown on the display. |
 | Late / Dropped | Frames shown one refresh late, and frames dropped, during the 15 measured seconds. |
@@ -36,9 +36,16 @@ Shared results: [issues labelled benchmark](https://github.com/bozsi-debug/AiFra
 
 | Graphics card | Display | Engine | AI ms (p95) | Inference size | Room (FPS) | Target | Shown | Late | Dropped | GPU load | App |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | TensorRT | 3.0 (3.2) | 832×448 | 330 | 100 | 100 | 1 | 0 | 33 % | 1.1.0 |
-| RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | DirectML | 4.9 (5.0) | 768×448 | 205 | 100 | 99.9 | 0 | 2 | 49 % | 1.1.0 |
+| RTX 5090 32 GB, driver 617.14, Windows 10 | 3840 × 2160, 144 Hz | TensorRT | 1.3 (1.4) | 832×448 | 764 | 72 | 72 | 0 | 0 | — | 1.3.1 |
+| RTX 5090 32 GB, driver 617.14, Windows 10 | 3840 × 2160, 144 Hz | DirectML | 1.8 (1.9) | 768×512 | 557 | 72 | 72 | 2 | 0 | — | 1.3.1 |
 | RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | TensorRT | 1.4 (1.6) | 832×448 | 691 | 72 | 62 | 1 | 0 | 15 % | 1.1.1 |
 | RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | DirectML | 1.8 (1.9) | 768×448 | 543 | 72 | 71.7 | 2 | 1 | 15 % | 1.1.1 |
+| RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | TensorRT | 3.0 (3.2) | 832×448 | 330 | 100 | 100 | 1 | 0 | 33 % | 1.1.0 |
+| RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | DirectML | 4.9 (5.0) | 768×448 | 205 | 100 | 99.9 | 0 | 2 | 49 % | 1.1.0 |
+| RTX 3060 12 GB, driver 621.01 | 2560 × 1440, 180 Hz, HDR | TensorRT | 4.0 (4.1) | 832×448 | 252 | 60 | 60 | 0 | 0 | 29 % | 1.3.1 |
+| RTX 3060 12 GB, driver 621.01 | 2560 × 1440, 180 Hz, HDR | DirectML | 5.9 (6.2) | 768×448 | 169 | 60 | 60 | 1 | 0 | 39 % | 1.3.1 |
 
-Measured on 2026-12-11 on Windows 11. More cards are added here from shared results ([RTX 5080](https://github.com/bozsi-debug/AiFrameGenerator/issues/2)). The RTX 5080 ran with Windows HDR on, which version 1.1.1 did not handle yet; its TensorRT run showed 62 of 72 FPS although the AI needed only 1.4 ms per frame, so that row is worth measuring again with 1.2.
+Fastest first, measured between 2026-12-11 and 2026-12-18 on Windows 11, except for the RTX 5090. More cards are added here from shared results. Thank you for those of the [RTX 5090](https://github.com/bozsi-debug/AiFrameGenerator/issues/5), [RTX 5080](https://github.com/bozsi-debug/AiFrameGenerator/issues/2) and [RTX 3060](https://github.com/bozsi-debug/AiFrameGenerator/issues/4).
+
+- **RTX 5090.** The first result from Windows 10 (21H2). Its GPU load is left out: the report says 3 %, and gives exactly the same VRAM use for both engines, which differs by more than 200 MiB on every other card. These are probably the readings of a second card of the same model, which the app could mix up until 1.4.0. DirectML ran at 768 × 512, with 14 % more pixels than on the other cards.
+- **RTX 5080.** Windows HDR was on, which version 1.1.1 did not handle yet. The TensorRT run showed 62 of 72 FPS although the AI needed only 1.4 ms per frame, so that row is worth measuring again. The RTX 3060 also ran with HDR on, with version 1.3.1, and showed every frame.

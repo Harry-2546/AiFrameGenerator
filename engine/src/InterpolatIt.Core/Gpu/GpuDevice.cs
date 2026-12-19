@@ -7,9 +7,22 @@ namespace InterpolatIt.Core.Gpu;
 /// <summary>A graphics card as Direct3D reports it. The LUID is only valid until the next restart.</summary>
 public sealed record GpuInfo(long Luid, string Name, uint VendorId, uint DeviceId)
 {
-    /// <summary>Identifies the card model across restarts.</summary>
-    public string Id => $"{VendorId:X4}:{DeviceId:X4}";
+    /// <summary>The card's model.</summary>
+    public string Model => $"{VendorId:X4}:{DeviceId:X4}";
+
+    /// <summary>Identifies the card across restarts: by its model, and by its PCI bus when there are several of it.</summary>
+    public string Id => OneOfSeveral ? $"{Model}@{PciBus}" : Model;
+
+    /// <summary>The name to choose it by. Task Manager shows the same PCI bus as the card's location.</summary>
+    public string Label => OneOfSeveral ? $"{Name} (PCI {PciBus})" : Name;
+
     public bool IsNvidia => VendorId == 0x10DE;
+
+    /// <summary>The PCI bus the card is on, or null when Windows does not say.</summary>
+    public uint? PciBus { get; init; }
+
+    /// <summary>The computer has more than one card of this model.</summary>
+    public bool OneOfSeveral { get; init; }
 
     /// <summary>Dedicated video memory.</summary>
     public long VramBytes { get; init; }
@@ -103,15 +116,34 @@ public sealed class GpuDevice : IDisposable
             using (adapter)
             {
                 var desc = adapter!.Description1;
-                var info = new GpuInfo(LuidToInt64(desc.Luid), desc.Description.Trim(), (uint)desc.VendorId, (uint)desc.DeviceId)
+                if ((desc.Flags & AdapterFlags.Software) != 0) continue;
+                long luid = LuidToInt64(desc.Luid);
+                found.Add(new GpuInfo(luid, desc.Description.Trim(), (uint)desc.VendorId, (uint)desc.DeviceId)
                 {
                     VramBytes = (long)(ulong)desc.DedicatedVideoMemory,
                     DriverVersion = DriverVersion(adapter),
-                };
-                if ((desc.Flags & AdapterFlags.Software) == 0 && !found.Any(known => known.Id == info.Id)) found.Add(info);
+                    PciBus = Native.Gdi32.PciBus(luid),
+                });
             }
         }
-        return found;
+        return Distinct(found);
+    }
+
+    /// <summary>
+    /// One entry per card, in the order given. Two cards of the same model are on different PCI buses and both stay;
+    /// an adapter without an address is the same card listed again by a virtual display driver.
+    /// </summary>
+    public static IReadOnlyList<GpuInfo> Distinct(IReadOnlyList<GpuInfo> adapters)
+    {
+        var cards = new List<GpuInfo>();
+        foreach (var adapter in adapters)
+        {
+            int same = cards.FindIndex(card => card.Model == adapter.Model &&
+                                               (card.PciBus is null || adapter.PciBus is null || card.PciBus == adapter.PciBus));
+            if (same < 0) cards.Add(adapter);
+            else if (cards[same].PciBus is null && adapter.PciBus is not null) cards[same] = adapter;       // the real one
+        }
+        return [.. cards.Select(card => cards.Count(other => other.Model == card.Model) > 1 ? card with { OneOfSeveral = true } : card)];
     }
 
     private static string? DriverVersion(IDXGIAdapter1 adapter)

@@ -4,10 +4,22 @@ using Vortice.DXGI;
 
 namespace InterpolatIt.Core.Presentation;
 
+/// <summary>The corner of the picture the fps readout is in.</summary>
+public enum HudCorner { TopLeft, TopRight, BottomLeft, BottomRight }
+
+/// <summary>The fps readout to draw into the overlay.</summary>
+/// <param name="Corner">Where it is.</param>
+/// <param name="Detailed">Three lines (the detected, target and actual rate) instead of one with the source's rate and
+/// the one that reaches the screen.</param>
+public sealed record HudOptions(HudCorner Corner = HudCorner.TopLeft, bool Detailed = false);
+
+/// <summary>A piece of a line of the readout in one colour (0xAARRGGBB).</summary>
+public readonly record struct HudRun(string Text, uint Color);
+
 /// <summary>
-/// The optional on-screen readout (detected / target / actual fps). It is a small opaque texture, re-rasterised with a
-/// built-in 5x7 bitmap font only when the text changes and copied into a corner of the back buffer, so it costs
-/// nothing per frame and needs no text-rendering dependency.
+/// The optional on-screen fps readout. It is a small opaque texture, re-rasterised with a built-in 5x7 bitmap font
+/// only when the text changes and copied into a corner of the back buffer, so it costs nothing per frame and needs no
+/// text-rendering dependency.
 /// </summary>
 public sealed unsafe class Hud : IDisposable
 {
@@ -24,36 +36,70 @@ public sealed unsafe class Hud : IDisposable
 
     public Hud(GpuDevice gpu) => _gpu = gpu;
 
+    /// <summary>Size of the readout in pixels, once it has a text.</summary>
+    public int Width => _width;
+    public int Height => _height;
+
+    /// <summary>Green when the rate that reaches the screen is the one aimed for, yellow or red when it falls short.</summary>
+    private static uint Rating(double target, double actual)
+        => target <= 0 || actual <= 0 ? Dim : actual >= 0.97 * target ? Green : actual >= 0.90 * target ? Yellow : Red;
+
     /// <summary>
-    /// The three lines of the fps readout: the rate detected in the source (its locked rate, or the recent
-    /// average of a free-running one), the output rate being aimed for and the rate that reaches the screen
-    /// (green when it is there, yellow or red when it falls short).
+    /// The three lines of the detailed readout: the rate detected in the source (its locked rate, or the recent
+    /// average of a free-running one), the output rate being aimed for and the rate that reaches the screen.
     /// </summary>
-    public static (string Text, uint Color)[] FpsLines(double detected, double target, double actual)
+    public static HudRun[][] FpsLines(double detected, double target, double actual)
     {
-        uint colour = target <= 0 ? Dim : actual >= 0.97 * target ? Green : actual >= 0.90 * target ? Yellow : Red;
         var invariant = System.Globalization.CultureInfo.InvariantCulture;      // the bitmap font has no decimal comma
         return
         [
-            (string.Create(invariant, $"DETECTED {detected,6:F1} FPS"), detected > 0 ? White : Dim),
-            (string.Create(invariant, $"TARGET   {target,6:F1} FPS"), White),
-            (string.Create(invariant, $"ACTUAL   {actual,6:F1} FPS"), colour),
+            [new(string.Create(invariant, $"DETECTED {detected,6:F1} FPS"), detected > 0 ? White : Dim)],
+            [new(string.Create(invariant, $"TARGET   {target,6:F1} FPS"), White)],
+            [new(string.Create(invariant, $"ACTUAL   {actual,6:F1} FPS"), Rating(target, actual))],
         ];
     }
 
     /// <summary>
-    /// Sets the lines to show (text is upper-cased; unsupported characters render as blanks). Colours are
-    /// 0xAARRGGBB. Call under the GPU lock; the texture is only rebuilt when something changed.
+    /// The small readout, such as "24 → 200 FPS": the source's rate and the rate that reaches the screen. Where no
+    /// frames are added (<paramref name="generating"/> is false) only the latter. A rate not known yet is a dash.
     /// </summary>
-    public void SetText(ReadOnlySpan<(string Text, uint Color)> lines, int scale)
+    public static HudRun[][] CompactLine(double source, double target, double actual, bool generating)
+    {
+        static string Rate(double fps) => fps > 0 ? Math.Round(fps).ToString(System.Globalization.CultureInfo.InvariantCulture) : "-";
+        var shown = new HudRun($"{Rate(actual)} FPS", Rating(target, actual));
+        return generating ? [[new($"{Rate(source)} → ", White), shown]] : [[shown]];
+    }
+
+    /// <summary>
+    /// Where a readout of the given size goes in a picture: near its corner, in a window (not fullscreen) below the
+    /// title bar when it is at the top. The distances grow with the size of the text.
+    /// </summary>
+    public static (int X, int Y) Place(HudCorner corner, int width, int height, int boxWidth, int boxHeight, int scale, bool fullscreen)
+    {
+        int margin = 8 * scale, top = fullscreen ? margin : 24 * scale;
+        int x = corner is HudCorner.TopLeft or HudCorner.BottomLeft ? margin : width - boxWidth - margin;
+        int y = corner is HudCorner.TopLeft or HudCorner.TopRight ? top : height - boxHeight - margin;
+        return (Math.Max(0, Math.Min(x, width - boxWidth)), Math.Max(0, Math.Min(y, height - boxHeight)));
+    }
+
+    /// <summary>Pixels per dot of the font: 2 at 96 dpi, growing with the display's scaling and on a 4K picture.</summary>
+    public static int ScaleFor(uint dpi, int pictureHeight)
+        => Math.Clamp(Math.Max((int)Math.Round(2 * dpi / 96.0), pictureHeight >= 1600 ? 3 : 2), 2, 6);
+
+    /// <summary>
+    /// Sets the lines to show (text is upper-cased; unsupported characters render as blanks). Call under the GPU
+    /// lock; the texture is only rebuilt when something changed.
+    /// </summary>
+    public void SetText(ReadOnlySpan<HudRun[]> lines, int scale)
     {
         scale = Math.Clamp(scale, 1, 6);
         string key = scale.ToString();
         int columns = 0;
-        foreach (var (text, color) in lines)
+        foreach (var line in lines)
         {
-            key += $"|{color:X8}{text}";
-            columns = Math.Max(columns, text.Length);
+            key += "|";
+            foreach (var run in line) key += $"{run.Color:X8}{run.Text}";
+            columns = Math.Max(columns, line.Sum(run => run.Text.Length));
         }
         if (key == _key) return;
         _key = key;
@@ -75,22 +121,23 @@ public sealed unsafe class Hud : IDisposable
             new Span<uint>(p, width * height).Fill(Background);
             for (int line = 0; line < lines.Length; line++)
             {
-                string text = lines[line].Text.ToUpperInvariant();
-                uint color = lines[line].Color;
-                int y0 = Padding + line * lineHeight;
-                for (int i = 0; i < text.Length; i++)
+                int y0 = Padding + line * lineHeight, column = 0;
+                foreach (var (text, color) in lines[line])
                 {
-                    if (!Font.TryGetValue(text[i], out byte[]? glyph)) continue;
-                    int x0 = Padding + i * cell;
-                    for (int gy = 0; gy < GlyphH; gy++)
+                    foreach (char letter in text.ToUpperInvariant())
                     {
-                        for (int gx = 0; gx < GlyphW; gx++)
+                        int x0 = Padding + column++ * cell;
+                        if (!Font.TryGetValue(letter, out byte[]? glyph)) continue;
+                        for (int gy = 0; gy < GlyphH; gy++)
                         {
-                            if ((glyph[gy] & (1 << (GlyphW - 1 - gx))) == 0) continue;
-                            for (int sy = 0; sy < scale; sy++)
+                            for (int gx = 0; gx < GlyphW; gx++)
                             {
-                                uint* row = (uint*)p + (y0 + gy * scale + sy) * width + x0 + gx * scale;
-                                for (int sx = 0; sx < scale; sx++) row[sx] = color;
+                                if ((glyph[gy] & (1 << (GlyphW - 1 - gx))) == 0) continue;
+                                for (int sy = 0; sy < scale; sy++)
+                                {
+                                    uint* row = (uint*)p + (y0 + gy * scale + sy) * width + x0 + gx * scale;
+                                    for (int sx = 0; sx < scale; sx++) row[sx] = color;
+                                }
                             }
                         }
                     }
@@ -164,6 +211,7 @@ public sealed unsafe class Hud : IDisposable
             ['/'] = "....#" + "....#" + "...#." + "..#.." + ".#..." + "#...." + "#....",
             ['%'] = "##..#" + "##.#." + "...#." + "..#.." + ".#..." + ".#.##" + "#..##",
             ['>'] = "#...." + ".#..." + "..#.." + "...#." + "..#.." + ".#..." + "#....",
+            ['→'] = "....." + "..#.." + "...#." + "#####" + "...#." + "..#.." + ".....",
         };
         var font = new Dictionary<char, byte[]>();
         foreach (var (ch, cells) in source)

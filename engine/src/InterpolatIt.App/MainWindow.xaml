@@ -5,7 +5,7 @@
         Title="{local:T app.title}" Width="720" SizeToContent="Height" MinWidth="560" MinHeight="320"
         ResizeMode="CanResize"
         Background="{DynamicResource AppBackground}" Foreground="{DynamicResource AppText}" WindowStartupLocation="CenterScreen">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24">
         <TextBlock Text="{local:T app.title}" FontSize="26" FontWeight="SemiBold"/>
         <TextBlock Text="{local:T main.sourceWindow}" Margin="0,22,0,6" FontWeight="SemiBold"/>
@@ -140,6 +140,17 @@
         </Grid>
         <TextBlock x:Name="SharpenNote" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}"
                    Text="{local:T main.sharpen.note}"/>
+        <UniformGrid x:Name="HudGrid" Columns="2" Margin="0,10,0,0">
+            <CheckBox x:Name="HudSwitch" Content="{local:T main.hud}" VerticalAlignment="Center"
+                      Checked="Hud_Changed" Unchecked="Hud_Changed" ToolTip="{local:T main.hud.tip}"/>
+            <ComboBox x:Name="HudList" AutomationProperties.Name="{local:T main.hud.corner}" SelectedIndex="0"
+                      Margin="8,0,0,0" SelectionChanged="Hud_Changed">
+                <ComboBoxItem Content="{local:T hud.topLeft}" Tag="TopLeft"/>
+                <ComboBoxItem Content="{local:T hud.topRight}" Tag="TopRight"/>
+                <ComboBoxItem Content="{local:T hud.bottomLeft}" Tag="BottomLeft"/>
+                <ComboBoxItem Content="{local:T hud.bottomRight}" Tag="BottomRight"/>
+            </ComboBox>
+        </UniformGrid>
 
         <Button x:Name="ToggleButton" Content="Turn Frame Generation on" HorizontalAlignment="Stretch"
                 Background="{DynamicResource AppAccent}" Foreground="{DynamicResource AppAccentText}" FontWeight="SemiBold"

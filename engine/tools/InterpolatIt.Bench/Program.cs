@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using InterpolatIt.Core.Gpu;
 using InterpolatIt.Core.Inference;
+using InterpolatIt.Core.Presentation;
 using InterpolatIt.Core.Util;
 using Microsoft.ML.OnnxRuntime;
 using Vortice.Direct3D11;
@@ -73,18 +74,33 @@ internal static class Program
         if (AudioSeconds > 0) return AudioProbe.Run(AudioSeconds);
         if (HudOut is not null)
         {
-            // The fps readout exactly as a session draws it, on a plain background instead of a window.
+            // The fps readouts exactly as a session draws them, on a plain background instead of a window: the small one
+            // in each corner of a fullscreen picture, and the detailed one in the middle.
+            const int width = 720, height = 260, scale = 2;
             using var device = GpuDevice.Create();
-            using var hud = new InterpolatIt.Core.Presentation.Hud(device);
-            using var picture = new GpuImage(device, 420, 150, null, renderTarget: true);
+            using var hud = new Hud(device);
+            using var picture = new GpuImage(device, width, height, null, renderTarget: true);
             using (device.UseContext())
             {
                 device.Context.ClearRenderTargetView(picture.Target!, new Vortice.Mathematics.Color4(0.25f, 0.35f, 0.5f, 1f));
-                hud.SetText(InterpolatIt.Core.Presentation.Hud.FpsLines(59.94, 120, 119.6), scale: 2);
-                hud.Draw(picture.Texture, 420, 150, 16, 48);
+                (HudCorner Corner, HudRun[][] Lines)[] small =
+                [
+                    (HudCorner.TopLeft, Hud.CompactLine(23.976, 200, 199.6, generating: true)),
+                    (HudCorner.TopRight, Hud.CompactLine(59.94, 144, 133, generating: true)),
+                    (HudCorner.BottomLeft, Hud.CompactLine(30, 120, 71, generating: true)),
+                    (HudCorner.BottomRight, Hud.CompactLine(24, 24, 24, generating: false)),
+                ];
+                foreach (var (corner, lines) in small)
+                {
+                    hud.SetText(lines, scale);
+                    var (x, y) = Hud.Place(corner, width, height, hud.Width, hud.Height, scale, fullscreen: true);
+                    hud.Draw(picture.Texture, width, height, x, y);
+                }
+                hud.SetText(Hud.FpsLines(59.94, 120, 119.6), scale);
+                hud.Draw(picture.Texture, width, height, (width - hud.Width) / 2, (height - hud.Height) / 2);
             }
-            Png.WriteBgra(HudOut, picture.ReadBack(), 420, 150, 420 * 4);
-            Console.WriteLine($"fps readout written to {HudOut}");
+            Png.WriteBgra(HudOut, picture.ReadBack(), width, height, width * 4);
+            Console.WriteLine($"fps readouts written to {HudOut}");
             return 0;
         }
 
@@ -349,7 +365,7 @@ internal static class Program
     private static (int Width, int Height)[] RecordSizes = [];     // --record-probe WxH[,WxH...]: can the recorder keep up
     private static int RecordRate = 120;
     private static double RecordSeconds = 5;
-    private static string? HudOut;          // --hud-probe FILE.png: draw the fps readout into a picture
+    private static string? HudOut;          // --hud-probe FILE.png: draw the fps readouts into a picture
     private static (int Width, int Height)[] EnhanceSizes = [];    // --enhance-probe WxH[,WxH...]: the engine's enhancer and its self-check
     private static int EnhanceScale = 1;
     private static string? EnhancePicture;  // --enhance-picture FILE.png: run that picture through it and save close-ups
@@ -711,7 +727,7 @@ internal static class Program
                                       "                   [--tensorrt DIR [--tensorrt-install] [--tensorrt-level 3] [--tensorrt-size 832x448]]  TensorRT against DirectML\n" +
                                       "                   [--vsr-probe FILE.png [--scale 2]]  does the driver's video enhancement engage, and what does it cost\n" +
                                       "                   [--record-probe WxH[,WxH...] [--fps 120] [--seconds 5]]  does the MP4 recorder keep up at these sizes\n" +
-                                      "                   [--hud-probe FILE.png]  the fps readout as a picture\n" +
+                                      "                   [--hud-probe FILE.png]  the fps readouts as a picture\n" +
                                       "                   [--enhance-probe WxH[,WxH...] | --enhance-picture FILE.png] [--enhance-scale 1]  the engine's clean-up step:\n" +
                                       "                                           does the driver engage, through which size, cost per frame, close-ups with a picture\n" +
                                       "                       [--enhance-seconds S [--enhance-rate 60]]  ... and at a steady pace, for the slow end\n" +

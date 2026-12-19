@@ -1,6 +1,7 @@
 using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.Native;
 using InterpolatIt.Core.Pipeline;
+using InterpolatIt.Core.Presentation;
 
 namespace InterpolatIt.Cli;
 
@@ -13,6 +14,14 @@ internal static class RunCommand
             : $"{r.Codec} {r.Width}x{r.Height}, {r.Frames} frames in {r.Seconds:F2} s ({(r.Seconds > 0 ? r.Frames / r.Seconds : 0):F1} fps), {r.Dropped} dropped" +
               (r.Sound ? ", with sound" : r.SoundProblem is null ? ", without sound" : $", without sound ({r.SoundProblem})") +
               (r.EndedBecause is null ? "" : $", ended because {r.EndedBecause}");
+
+    /// <summary>--hud [detailed|top-left|top-right|bottom-left|bottom-right]: three lines, or the app's small readout in a corner.</summary>
+    private static HudOptions Readout(Args a) => a.Get("hud")?.ToLowerInvariant() switch
+    {
+        null or "detailed" => new HudOptions(HudCorner.TopLeft, Detailed: true),
+        string corner => Enum.TryParse(corner.Replace("-", ""), ignoreCase: true, out HudCorner parsed) ? new HudOptions(parsed)
+            : throw new ArgumentException($"unknown place for the readout: {corner}"),
+    };
 
     public static int Run(Args a)
     {
@@ -30,7 +39,7 @@ internal static class RunCommand
             ModelId = a.Get("model") ?? "rife-v4.25",
             BackendId = a.Get("backend"),
             PacingLogPath = a.Get("log"),
-            ShowHud = a.Has("hud"),
+            Hud = a.Has("hud") ? Readout(a) : null,
             Enhance = a.Has("enhance"),
             RecordSound = !a.Has("no-sound"),
             PresentPhase = a.GetDouble("phase", 0.5),
@@ -94,9 +103,9 @@ internal static class RunCommand
                 }
                 if (hudEvery > 0 && elapsed >= nextHud)
                 {
-                    session.HudVisible = !session.HudVisible;   // what the readout hotkey does
+                    session.Hud = session.Hud is null ? Readout(a) : null;      // what the readout switch does
                     nextHud += hudEvery;
-                    Console.WriteLine($"toggle: fps readout {(session.HudVisible ? "shown" : "hidden")}");
+                    Console.WriteLine($"toggle: fps readout {(session.Hud is null ? "hidden" : "shown")}");
                 }
                 if (enhanceEvery > 0 && elapsed >= nextEnhance)
                 {

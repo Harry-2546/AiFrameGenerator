@@ -119,6 +119,7 @@ public partial class MainWindow
             ModelId = BenchmarkPlan.ModelId,
             AutomaticProfile = false,
             MaxInferencePixels = BenchmarkPlan.MaxInferencePixels,
+            InferenceSize = tensorRt ? null : BenchmarkPlan.DirectMlSize,
             RaiseGpuPriority = false,
         };
         progress.Report(Loc.T("bench.engineStarting", engine));

@@ -58,7 +58,8 @@ internal static class Program
                      [--target-fps N|display]      fixed output rate, or the display's own rate
                      [--max-pixels N]              largest inference size in pixels (default 1280x704)
                      [--seconds S] [--log FILE] [--quiet]
-                     [--hud]                       show the detected/target/actual fps readout
+                     [--hud [CORNER]]              show the detected/target/actual fps readout, or the app's small
+                                                   one in a corner: top-left, top-right, bottom-left, bottom-right
                      [--enhance]                   clean up compressed video (the graphics driver's enhancement)
                      [--toggle-every S]            switch interpolation off/on every S seconds
                      [--hud-every S]               show/hide the readout every S seconds

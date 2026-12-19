@@ -46,8 +46,9 @@ public sealed class EngineOptions
     /// <summary>Per-refresh CSV log of what the presenter did (verification and tuning).</summary>
     public string? PacingLogPath { get; init; }
 
-    /// <summary>Draw the fps readout in the overlay from the start.</summary>
-    public bool ShowHud { get; init; }
+    /// <summary>The fps readout to draw in the overlay from the start, or null for none. It can be changed while
+    /// running (<see cref="InterpolationSession.Hud"/>).</summary>
+    public InterpolatIt.Core.Presentation.HudOptions? Hud { get; init; }
 
     /// <summary>Start with interpolation switched on.</summary>
     public bool StartEnabled { get; init; } = true;
@@ -73,6 +74,10 @@ public sealed class EngineOptions
 
     /// <summary>Largest inference resolution in pixels (width x height); the governor never goes above it.</summary>
     public int MaxInferencePixels { get; init; } = 1280 * 704;
+
+    /// <summary>Exactly this inference size whatever the window's shape (the benchmark: the same work everywhere), or
+    /// null to fit it to the window. Both sides must be multiples of 64.</summary>
+    public (int Width, int Height)? InferenceSize { get; init; }
 
     /// <summary>Where inside a refresh interval frames are presented (0 = at the compositor tick, 1 = at the next).</summary>
     public double PresentPhase { get; init; } = 0.5;

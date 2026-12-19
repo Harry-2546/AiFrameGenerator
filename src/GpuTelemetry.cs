@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using InterpolatIt.Core.Hardware;
 
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
@@ -17,8 +19,8 @@ namespace AIVideoFrameGeneration
             catch (EntryPointNotFoundException) { }
         }
 
-        // Readings come from the NVIDIA driver. Other cards have none.
-        public void Select(uint vendorId, uint deviceId)
+        // Readings come from the NVIDIA driver. Other cards have none. The PCI bus tells two cards of one model apart.
+        public void Select(uint vendorId, uint deviceId, uint? pciBus)
         {
             device = IntPtr.Zero;
             uint count;
@@ -29,14 +31,18 @@ namespace AIVideoFrameGeneration
                     Driver = System.Text.Encoding.ASCII.GetString(text, 0, Array.IndexOf(text, (byte)0));
             }
             if (!initialized || vendorId != 0x10DE || nvmlDeviceGetCount_v2(out count) != 0) return;
-            for (uint i = 0; i < count && device == IntPtr.Zero; i++)
+            var handles = new List<IntPtr>();
+            var cards = new List<(uint PciId, uint Bus)>();
+            for (uint i = 0; i < count; i++)
             {
                 IntPtr candidate;
                 PciInfo pci;
-                if (nvmlDeviceGetHandleByIndex_v2(i, out candidate) == 0 && nvmlDeviceGetPciInfo_v3(candidate, out pci) == 0 &&
-                    pci.DeviceAndVendor == (deviceId << 16 | vendorId))
-                    device = candidate;
+                if (nvmlDeviceGetHandleByIndex_v2(i, out candidate) != 0 || nvmlDeviceGetPciInfo_v3(candidate, out pci) != 0) continue;
+                handles.Add(candidate);
+                cards.Add((pci.DeviceAndVendor, pci.Bus));
             }
+            int found = NvidiaCard.Find(cards, deviceId << 16 | vendorId, pciBus);
+            if (found >= 0) device = handles[found];
         }
 
         public bool Available { get { return device != IntPtr.Zero; } }
@@ -93,7 +99,7 @@ namespace AIVideoFrameGeneration
         [StructLayout(LayoutKind.Sequential)]
         private struct Utilization { public uint Gpu, Memory; }
         [StructLayout(LayoutKind.Explicit, Size = 68)]
-        private struct PciInfo { [FieldOffset(28)] public uint DeviceAndVendor; }
+        private struct PciInfo { [FieldOffset(20)] public uint Bus; [FieldOffset(28)] public uint DeviceAndVendor; }
         [StructLayout(LayoutKind.Sequential)]
         private struct MemoryInfo { public ulong Total, Free, Used; }
 

@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Threading;
+using InterpolatIt.Core.Presentation;
 
 namespace InterpolatIt.App;
 
@@ -31,6 +32,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// <summary><c>--fsr-zoom</c>: enlarge a fullscreen crop with FSR 1.</summary>
     public bool FsrZoom { get; init; }
 
+    /// <summary><c>--fps-readout [CORNER]</c>: start with the fps readout in that corner (TopLeft, BottomRight ...).</summary>
+    public HudCorner? FpsCorner { get; init; }
+
     /// <summary><c>--language CODE</c> / <c>--theme KEY</c>: the interface language and colour scheme for this run.</summary>
     public string? Language { get; init; }
     public string? Theme { get; init; }
@@ -58,6 +62,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// <summary><c>--benchmark [dml|tensorrt]</c>: runs the benchmark at start (all engines unless one is named).</summary>
     public string? Benchmark { get; init; }
 
+    /// <summary><c>--open-at X,Y</c>: open on the display at that point instead of the one with the mouse pointer.</summary>
+    public Point? OpenAt { get; init; }
+
     /// <summary>Nobody is watching: an error is logged and ends the run instead of waiting in a message box.</summary>
     public bool Unattended => ExitAfter > 0;
 
@@ -73,6 +80,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
         int.TryParse(Value("target-fps"), out int targetFps);
         int.TryParse(Value("log-interval"), out int diagnosticInterval);
         int.TryParse(Value("sharpen"), out int sharpen);
+        string[] at = Value("open-at")?.Split(',') ?? [];
         return new StartupOptions(Value("start-on-title"), Value("log"), exitAfter, factor, Value("model"))
         {
             PacingLogPath = Value("pacing-log"),
@@ -86,6 +94,8 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             RemoveBlackBars = args.Contains("--remove-black-bars", StringComparer.OrdinalIgnoreCase),
             Sharpen = sharpen > 0 ? Math.Clamp(sharpen, 1, 200) : null,
             FsrZoom = args.Contains("--fsr-zoom", StringComparer.OrdinalIgnoreCase),
+            FpsCorner = args.Contains("--fps-readout", StringComparer.OrdinalIgnoreCase)
+                ? Enum.TryParse(Value("fps-readout"), ignoreCase: true, out HudCorner corner) ? corner : HudCorner.TopLeft : null,
             Language = Value("language"),
             Theme = Value("theme"),
             FilterDuplicates = args.Contains("--filter-duplicates", StringComparer.OrdinalIgnoreCase),
@@ -95,6 +105,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),
             Enhance = args.Any(a => a.Equals("--enhance", StringComparison.OrdinalIgnoreCase)),
             RenderWindowsTo = Value("render-windows"),
+            OpenAt = at.Length == 2 && int.TryParse(at[0], out int left) && int.TryParse(at[1], out int top) ? new Point(left, top) : null,
             Benchmark = args.Contains("--benchmark", StringComparer.OrdinalIgnoreCase)
                 ? Value("benchmark") is string only && !only.StartsWith("--", StringComparison.Ordinal) ? only : "all" : null,
         };

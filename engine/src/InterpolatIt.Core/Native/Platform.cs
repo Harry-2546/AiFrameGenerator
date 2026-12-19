@@ -109,6 +109,59 @@ public static partial class Gdi32
     /// <summary>Sets the GPU scheduling priority class of a process (returns an NTSTATUS; 0 = success).</summary>
     [LibraryImport("gdi32.dll")]
     public static partial int D3DKMTSetProcessSchedulingPriorityClass(nint process, int priorityClass);
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private struct OpenAdapterFromLuid
+    {
+        public long Luid;
+        public uint Adapter;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct QueryAdapterInfo
+    {
+        public uint Adapter;
+        public int Type;
+        public nint Data;
+        public uint DataSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AdapterAddress
+    {
+        public uint Bus, Device, Function;
+    }
+
+    private const int KMTQAITYPE_ADAPTERADDRESS = 6;
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int D3DKMTOpenAdapterFromLuid(ref OpenAdapterFromLuid open);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int D3DKMTQueryAdapterInfo(ref QueryAdapterInfo query);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int D3DKMTCloseAdapter(in uint adapter);
+
+    /// <summary>
+    /// The PCI bus of the graphics card behind a Direct3D adapter, or null when it is on none: a virtual display
+    /// driver can list the real card a second time, without an address.
+    /// </summary>
+    public static unsafe uint? PciBus(long adapterLuid)
+    {
+        var open = new OpenAdapterFromLuid { Luid = adapterLuid };
+        if (D3DKMTOpenAdapterFromLuid(ref open) != 0) return null;
+        try
+        {
+            AdapterAddress address = default;
+            var query = new QueryAdapterInfo
+            {
+                Adapter = open.Adapter, Type = KMTQAITYPE_ADAPTERADDRESS, Data = (nint)(&address), DataSize = (uint)sizeof(AdapterAddress),
+            };
+            return D3DKMTQueryAdapterInfo(ref query) == 0 && address.Bus != uint.MaxValue ? address.Bus : null;
+        }
+        finally { D3DKMTCloseAdapter(in open.Adapter); }
+    }
 }
 
 public static partial class Avrt

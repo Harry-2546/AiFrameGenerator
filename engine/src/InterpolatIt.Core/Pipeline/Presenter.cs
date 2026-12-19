@@ -39,10 +39,8 @@ internal sealed class Presenter
     private const double EarliestPhase = 0.1;
 
     private readonly SessionContext _ctx;
-    private readonly (uint PresentId, long Planned, bool OverlayVisible)[] _presentRing = new (uint, long, bool)[64];
-    private int _presentRingNext;
-    private uint _lastStatPresentCount, _lastStatPresentRefresh;
-    private double _lastDisplayedAt = double.NegativeInfinity;
+    private readonly ShownFrames _shownFrames = new();
+    private readonly List<double> _shownTimes = new(512);
     private readonly sbyte[] _lagWindow = new sbyte[40];
     private int _lagWindowNext, _lagWindowCount;
 
@@ -119,7 +117,7 @@ internal sealed class Presenter
                 ctx.Stats.Lag = lag;
 
                 // ---- the target window ------------------------------------------------------------------
-                TargetState target = ctx.Tracker.Poll(checkFullscreen: crop is not null);
+                TargetState target = ctx.Tracker.Poll(checkFullscreen: true);
                 if (!target.Exists)
                 {
                     ctx.RequestStop("the target window was closed");
@@ -216,7 +214,7 @@ internal sealed class Presenter
                         ctx.Stats.Sharpening = sharpen ? amount : 0;
                         ctx.Stats.FsrZoomed = crop is { Fsr: true, Zoomed: true };
                         ctx.Stats.FsrMs = sharpen || ctx.Stats.FsrZoomed ? fsrTimer?.Milliseconds ?? 0 : 0;
-                        ctx.DrawHud?.Invoke(chain);
+                        ctx.DrawHud?.Invoke(chain, target.IsFullscreen);
                         chain.Present(ctx.SyncInterval);
                         presentId = chain.LastPresentCount;
                         if (crop is not null && target.IsFullscreen)
@@ -235,8 +233,7 @@ internal sealed class Presenter
                     int late = (int)(due - frame.Refresh);
                     if (late > 0) ctx.Stats.CountLate();
                     if (ctx.Overlay.IsCloaked) presentsWhileCloaked++;
-                    _presentRing[_presentRingNext] = (presentId, due, !ctx.Overlay.IsCloaked);
-                    _presentRingNext = (_presentRingNext + 1) % _presentRing.Length;
+                    _shownFrames.Presented(presentId, due, !ctx.Overlay.IsCloaked);
                     Log(tick, refresh, "present", lag, late, frame, ctx.Queue.Count, presentId, chain, period);
                 }
                 else
@@ -304,10 +301,6 @@ internal sealed class Presenter
 
     private static bool Same(RECT a, RECT b) => a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;
 
-    /// <summary>
-    /// Writes the pacing row and uses DXGI frame statistics to check on which refresh our presents really became
-    /// visible, i.e. whether the assumed lag is right.
-    /// </summary>
     /// <summary>The sharpener, or null with the reason in the stats when its shaders did not compile or the
     /// card refused them (then it is not tried again in this session).</summary>
     private FsrSharpener? CreateSharpener(Task shaders)
@@ -325,6 +318,10 @@ internal sealed class Presenter
         }
     }
 
+    /// <summary>
+    /// Writes the pacing row and uses DXGI frame statistics to count what was shown and to check on which refresh our
+    /// presents really became visible, i.e. whether the assumed lag is right.
+    /// </summary>
     private void Log(double tick, long refresh, string action, int lag, int late, QueuedFrame? frame, int queue,
         uint presentId, WindowSwapChain? chain, double period)
     {
@@ -333,37 +330,16 @@ internal sealed class Presenter
         bool hasStats = chain is not null && chain.TryGetFrameStatistics(out s);
         double syncTime = hasStats ? Qpc.FromTicks(s.SyncQPCTime) : 0;
 
-        if (hasStats && s.PresentCount != _lastStatPresentCount && s.SyncQPCTime != 0)
+        if (hasStats && _shownFrames.IsNew(s.PresentCount) && s.SyncQPCTime != 0)
         {
-            // The statistics describe the newest present that reached the screen. They are read once per refresh,
-            // so now and then two presents have reached it since the last reading: in order, one per refresh. As
-            // many as both counters moved on were shown (two presents and one refresh: one of them was replaced).
-            // Counting only the newest one made the shown rate look about 10% low in a browser at 200 Hz.
-            uint presents = s.PresentCount - _lastStatPresentCount, refreshes = s.PresentRefreshCount - _lastStatPresentRefresh;
-            int newlyShown = _lastStatPresentCount == 0 ? 1 : (int)Math.Min(Math.Min(presents, refreshes), 16);
-            _lastStatPresentCount = s.PresentCount;
-            _lastStatPresentRefresh = s.PresentRefreshCount;
-            double newestShownAt = syncTime + ((long)s.PresentRefreshCount - s.SyncRefreshCount) * period;
-            for (int back = newlyShown - 1; back >= 0; back--)
+            double shownAt = syncTime + ((long)s.PresentRefreshCount - s.SyncRefreshCount) * period;
+            _shownTimes.Clear();
+            long? newest = _shownFrames.Read(s.PresentCount, s.PresentRefreshCount, shownAt, period, _shownTimes);
+            foreach (double at in _shownTimes) ctx.Stats.Displayed.Mark(at);
+            ctx.Stats.StatisticsSpan = _shownFrames.Span;
+            if (newest is long planned)
             {
-                uint id = s.PresentCount - (uint)back;
-                double at = newestShownAt - back * period;
-                foreach (var entry in _presentRing)
-                {
-                    if (entry.PresentId != id || id == 0) continue;
-                    if (entry.OverlayVisible && at - _lastDisplayedAt > 0.5 * period)
-                    {
-                        ctx.Stats.Displayed.Mark(at);
-                        _lastDisplayedAt = at;
-                    }
-                    break;
-                }
-            }
-            foreach (var (id, planned, overlayVisible) in _presentRing)
-            {
-                if (id != s.PresentCount || id == 0) continue;
                 // When did that present reach the screen, in our own refresh numbering?
-                double shownAt = newestShownAt;
                 long shown;
                 lock (ctx.Timing) shown = ctx.Clock.CountAt(shownAt + 0.25 * period);
                 int delta = (int)(shown - planned);
@@ -387,7 +363,6 @@ internal sealed class Presenter
                         _lagWindowCount = 0;
                     }
                 }
-                break;
             }
         }
 

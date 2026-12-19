@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+- **FPS on the video.** "Show FPS on the video" draws a small readout into a corner of the picture: the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. It is green on target and yellow or red below it. It can be switched and moved to another corner while frame generation runs, and is off by default. Recordings do not contain it. Suggested on Reddit.
+- **The window opens with its title bar on the screen.** On a screen lower than the window's content (1080p displays, and most laptops with display scaling) the window opened with its title bar above the top edge. It could then be neither moved nor closed, except from the taskbar (reported on Reddit). It had been centred for the full height of its content before that height was limited to the screen. It is now placed afterwards, on the screen it opens on, and adapts when it is moved to a smaller screen or the displays change.
+- **Actual FPS on a second display.** With displays of different refresh rates, Actual FPS was wrong for a window on the slower one. Windows reports the frames shown there only every few tenths of a second, 150 and more at once, and the app counted at most 16 of them: 40 to 150 FPS on a 165 Hz display next to a 200 Hz one, which shows 165. The target and the reason for a shortfall now go by that display's own rate as well; the app used to suspect G-Sync.
+- **Two graphics cards of the same model.** Both can now be chosen, told apart by their PCI bus as in Task Manager. Only the first was listed, and the load, memory and temperature shown could be those of the other card (found in a [shared benchmark](https://github.com/bozsi-debug/AiFrameGenerator/issues/5)).
+- **Benchmark.** DirectML now runs at the same inference size everywhere (768 × 448). It followed the captured test window, and on a display with high scaling the taller title bar made it 768 × 512. [The results](docs/benchmarks.md) now include an RTX 3060 and an RTX 5090, the latter being the first from Windows 10.
+- A card's memory is shown as the size it is sold with. An RTX 5090 was listed with 31 GB.
+
 ## 1.3.1
 
 - **Scene cuts in a browser window.** At the cuts of a video watched in a browser window (not fullscreen), the two shots were often morphed into each other: for a moment a distorted mix of both was shown, and the picture seemed to jump (reported on a YouTube music video at 200 FPS). The cut check compared the whole window, and the page around the player (title, recommendations, comments) stays the same at a cut, so two different shots looked alike. It now compares only the tiles that play the video: those that changed in at least 5% of the recent frames. A hover effect, the mouse pointer or a thumbnail that plays for a moment does not count.
