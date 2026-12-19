@@ -80,6 +80,7 @@ public sealed partial class InterpolationSession
         analyzer.CutTrace = cutTrace;
         using var synthesizer = new Synthesizer(ctx.Gpu);
         using var upscaler = new UpscalePipeline(ctx);
+        using var hdr = new HdrFollower(this);
         var estimator = new CadenceEstimator(ctx.Clock.Period);
         var faint = new FaintRedrawGate();
         var plan = new List<PlannedFrame>(16);
@@ -234,7 +235,7 @@ public sealed partial class InterpolationSession
                     using (frame)
                     {
                         stats.Arrived.Mark();
-                        FollowDisplayColor(color, capture, store);
+                        FollowDisplayColor(color, capture, store, hdr);
                         int w = frame!.ContentWidth, h = frame.ContentHeight;
                         double budgetTime = Qpc.Now;
                         if (tensorRt?.IsCompiling == true)
@@ -369,7 +370,7 @@ public sealed partial class InterpolationSession
                         // ---- analysis ---------------------------------------------------------------------
                         double analysisBegan = Qpc.Now;
                         GpuFrame stored = store.StoreReal(frame, id);
-                        FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, tensor!.Pointer);
+                        FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, tensor!.Pointer, stored.Hdr ? color.Current.WhiteNits : 0);
                         if (Qpc.Now - analysisBegan > 0.025) Trace($"copy + analysis of frame {id} took {(Qpc.Now - analysisBegan) * 1000:F0} ms");
                         double time = frame.Time;                   // the refresh at which this frame is on the glass
                         RepeatKind repeat = Options.FilterDuplicates && fs.HasPrevious
@@ -381,7 +382,7 @@ public sealed partial class InterpolationSession
                             continue;
                         }
                         // While the overlay has stepped aside, this frame is what the screen shows.
-                        if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(stored.Texture, w, h, frame.Time);
+                        if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(hdr.ForRecording(stored), w, h, frame.Time);
 
                         // A near-copy of the previous picture, or a blip in a corner (see RepeatFilter).
                         if (repeat == RepeatKind.NearCopy)
@@ -529,7 +530,15 @@ public sealed partial class InterpolationSession
                         if (!cadenceKnown) { id++; continue; }
 
                         // ---- the clean-up switch -------------------------------------------------------------
-                        bool enhanceWanted = ctx.Enhance;
+                        // (Not for HDR video: the driver takes SDR pictures. The frames it knows are let go of, because
+                        // their textures are being replaced.)
+                        bool enhanceWanted = ctx.Enhance && !stored.Hdr;
+                        if (stored.Hdr && enhancer is not null)
+                        {
+                            enhancer.Dispose();
+                            enhancer = null;
+                            enhanceSize = (0, 0);
+                        }
                         if (enhanceWanted != enhanceAsked || (enhanceWanted && enhanceSize != (w, h)))
                         {
                             enhanceAsked = enhanceWanted;
@@ -556,6 +565,8 @@ public sealed partial class InterpolationSession
                                 continue;
                             }
                         }
+
+                        if (stored.Hdr) stats.EnhanceProblem = ctx.Enhance ? "the graphics driver's clean-up takes SDR pictures, and this is HDR video" : null;
 
                         // ---- a clean-up that has been idle is slow ---------------------------------------------
                         // After a pause in the source (or the moment between preparing and the first frame) the
@@ -673,6 +684,7 @@ public sealed partial class InterpolationSession
                             }
                             GpuFrame? a = store.FindReal(p.FrameA), b = store.FindReal(p.FrameB);
                             if (a is null || b is null) continue;
+                            if (a.Hdr != b.Hdr) continue;           // HDR video was recognised between the two
                             double deadline;
                             lock (ctx.Timing) deadline = ctx.Scheduler.Deadline(p.Refresh);
                             if (Qpc.Now > deadline + refreshPeriod)
@@ -689,7 +701,7 @@ public sealed partial class InterpolationSession
                                 // That is asked of the frames as they were captured: the clean-up changes every
                                 // pixel a little, and not identically from one frame to the next.
                                 var before = a.Enhanced && untouchedId == a.Id ? untouched!.View : a.View;
-                                synthesizer.BuildPairMask(before, b.View, w, h);
+                                synthesizer.BuildPairMask(before, b.View, w, h, b.Hdr);
                                 maskPair = (p.FrameA, p.FrameB);
                             }
                             Enhance(a);
@@ -698,13 +710,13 @@ public sealed partial class InterpolationSession
                             flow.Run(Math.Clamp(p.T, (float)model.MinTimestep, 1f - (float)model.MinTimestep));
                             double t1 = Qpc.Now;
                             synthesizer.UploadField(flow.Flow, flow.MaskLogit);
-                            GpuFrame target = store.NextGenerated();
+                            GpuFrame target = store.NextGenerated(b.Hdr);
                             synthesizer.Render(a.View, b.View, w, h, w, h, target.Target);
                             ctx.Gpu.WaitForGpu();                   // the frame really exists before it is queued
                             double ready = Qpc.Now;
                             if (t1 - t0 > 0.015) Trace($"inference for pair {p.FrameA}/{p.FrameB} took {(t1 - t0) * 1000:F0} ms");
                             if (ready - t1 > 0.015) Trace($"mask, clean-up and synthesis for pair {p.FrameA}/{p.FrameB} took {(ready - t1) * 1000:F0} ms");
-                            if (Options.DumpFramesDirectory is string dumpTo && dumped < 3 && stats.Generated.Total > 300 + 40 * dumped)
+                            if (Options.DumpFramesDirectory is string dumpTo && !b.Hdr && dumped < 3 && stats.Generated.Total > 300 + 40 * dumped)
                             {
                                 // Diagnostics: the two real frames, what was made of them, and how large the flow is.
                                 Directory.CreateDirectory(dumpTo);
@@ -776,7 +788,7 @@ public sealed partial class InterpolationSession
     private static double EpsilonFor(ModelInfo model) => Math.Clamp(model.MinTimestep - 0.005, 0.02, 0.2);
 
     /// <summary>Keeps the capture format, the HDR scale and the display's rate in step with the source window's display.</summary>
-    private void FollowDisplayColor(DisplayColorWatch color, WgcCapture capture, FrameStore store)
+    private void FollowDisplayColor(DisplayColorWatch color, WgcCapture capture, FrameStore store, HdrFollower hdr)
     {
         DisplayColor current = color.Current;
         if (current.Hdr != capture.HighDynamicRange && !Options.ForceHdrCapture)
@@ -785,6 +797,7 @@ public sealed partial class InterpolationSession
             capture.SetHighDynamicRange(current.Hdr);
         }
         store.CaptureScale = current.CaptureScale;
+        hdr.Follow(current, store);
         _ctx.Stats.Hdr = current.Hdr;
         _ctx.Stats.SdrWhiteNits = current.Hdr ? current.SdrWhiteNits : 0;
         _ctx.Stats.DisplayHz = color.RefreshHz;

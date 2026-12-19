@@ -57,6 +57,7 @@ internal sealed class Presenter
         CropPresenter? crop = null;
         FsrSharpener? sharpener = null;
         GpuTimer? fsrTimer = null;
+        HdrOutput? hdrOutput = null;
         // The FSR shaders take a moment to compile: off this thread, so that switching sharpening on never
         // holds up a present. Until they are ready the picture is shown unsharpened.
         Task fsrShaders = Task.Run(FsrSharpener.Compile);
@@ -185,9 +186,12 @@ internal sealed class Presenter
                     timer.WaitUntil(latest, ctx.Queue.ArrivedHandle);
                 }
                 if (stale > 0) ctx.Stats.CountStale(stale);
-                if (had && frame.Frame.Width == chain.Width && frame.Frame.Height == chain.Height)
+                if (had && frame.Frame.Width == chain.Width && frame.Frame.Height == chain.Height
+                    && (frame.Frame.Hdr == chain.Hdr || ChangeFormat(chain, frame.Frame.Hdr)))
                 {
                     uint presentId;
+                    bool recorded = ctx.Recorder is not null && !ctx.Overlay.IsCloaked;
+                    var picture = frame.Frame.Texture;          // what the recording gets
                     using (ctx.Gpu.UseContext())
                     {
                         float amount = ctx.Sharpening;
@@ -201,7 +205,24 @@ internal sealed class Presenter
                         bool sharpen = amount > 0 && sharpener is not null;
                         bool timed = sharpen || crop is { Fsr: true };
                         if (timed) (fsrTimer ??= new GpuTimer(ctx.Gpu)).Begin();
-                        if (sharpen)
+                        if (frame.Frame.Hdr)
+                        {
+                            // The crop and the sharpening work on the encoded picture, as they do in SDR; the last step
+                            // turns it into light for the 16-bit back buffer.
+                            hdrOutput ??= new HdrOutput(ctx.Gpu);
+                            var view = frame.Frame.View;
+                            if (crop is not null && crop.Draw(hdrOutput.Between(0, chain.Width, chain.Height).Target, frame.Frame, target.IsFullscreen, tick))
+                                view = hdrOutput.Between(0, chain.Width, chain.Height).View;
+                            if (sharpen)
+                            {
+                                var sharpened = hdrOutput.Between(1, chain.Width, chain.Height);
+                                sharpener!.Draw(view, chain.Width, chain.Height, sharpened.Target, amount);
+                                view = sharpened.View;
+                            }
+                            hdrOutput.Present(view, chain.Width, chain.Height, chain.BackBufferTarget);
+                            if (recorded) picture = hdrOutput.ToSdr(frame.Frame, ctx.Stats.SdrWhiteNits).Texture;
+                        }
+                        else if (sharpen)
                         {
                             var scratch = sharpener!.Scratch(chain.Width, chain.Height);
                             bool cropped = crop is not null && crop.Draw(scratch.Target, frame.Frame, target.IsFullscreen, tick);
@@ -225,8 +246,8 @@ internal sealed class Presenter
                     // it is shown on. While the overlay is still cloaked the window's own frames are what is on
                     // screen, and the pipeline records those. (Outside the context scope: the recorder has a lock
                     // of its own, which Media Foundation's callbacks take too.)
-                    if (!ctx.Overlay.IsCloaked)
-                        ctx.Recorder?.AddFrame(frame.Frame.Texture, frame.Frame.Width, frame.Frame.Height, tick + lag * period);
+                    if (recorded)
+                        ctx.Recorder?.AddFrame(picture, frame.Frame.Width, frame.Frame.Height, tick + lag * period);
                     double now = Qpc.Now;
                     ctx.Stats.Presented.Mark(now);
                     lastPresent = now;
@@ -293,10 +314,22 @@ internal sealed class Presenter
             ctx.Stats.FsrMs = 0;
             sharpener?.Dispose();
             fsrTimer?.Dispose();
+            hdrOutput?.Dispose();
             crop?.Dispose();
             chain?.Dispose();
             if (mmcss != 0) Avrt.AvRevertMmThreadCharacteristics(mmcss);
         }
+    }
+
+    /// <summary>The first frame of HDR video, or the first one after it: the overlay changes over. When it cannot, the
+    /// reason goes to the pipeline, which then goes on with 8-bit frames.</summary>
+    private bool ChangeFormat(WindowSwapChain chain, bool hdr)
+    {
+        if (hdr && _ctx.HdrProblem is not null) return false;
+        string? problem = chain.SetHdr(hdr);
+        if (_ctx.Options.TraceEvents) Console.Error.WriteLine($"overlay: {(hdr ? "16-bit scRGB" : "8-bit")}{(problem is null ? "" : ": " + problem)}");
+        if (problem is not null && hdr) _ctx.HdrProblem = problem;
+        return problem is null;
     }
 
     private static bool Same(RECT a, RECT b) => a.Left == b.Left && a.Top == b.Top && a.Right == b.Right && a.Bottom == b.Bottom;

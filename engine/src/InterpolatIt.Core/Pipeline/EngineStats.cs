@@ -91,8 +91,19 @@ public sealed class EngineStats
     /// <summary>Requested manual rate, or null when pacing uses a source multiplier.</summary>
     public int? RequestedTargetFps { get; internal set; }
 
-    /// <summary>The source window's display is in HDR: frames are captured in 16 bits and scaled back to SDR.</summary>
+    /// <summary>The source window's display is in HDR: frames are captured in 16 bits. They are scaled back to SDR,
+    /// unless the window shows HDR video (<see cref="HdrVideo"/>).</summary>
     public bool Hdr { get; internal set; }
+
+    /// <summary>The window shows HDR video, and the overlay shows it with the same absolute brightness.</summary>
+    public bool HdrVideo { get; internal set; }
+
+    /// <summary>Why HDR video is shown as SDR although it was recognised; null otherwise.</summary>
+    public string? HdrProblem { get => _hdrProblem; internal set => _hdrProblem = value; }
+    private volatile string? _hdrProblem;
+
+    /// <summary>Shares of the picture that only HDR content has (see <see cref="Gpu.HdrContent"/>), measured last.</summary>
+    public Gpu.HdrContent HdrContent { get; internal set; }
 
     /// <summary>Windows' "SDR content brightness" of that display in nits; 0 when it is not in HDR.</summary>
     public double SdrWhiteNits { get; internal set; }
@@ -219,12 +230,15 @@ public sealed class EngineStats
         string fsr = Sharpening > 0 || FsrZoomed
             ? string.Create(invariant, $" | FSR 1{(FsrZoomed ? " zoom" : "")}{(Sharpening > 0 ? $" sharpen {Sharpening:P0}" : "")} {FsrMs:F2} ms GPU")
             : FsrProblem is null ? "" : $" | FSR 1 unavailable: {FsrProblem}";
+        string hdr = !Hdr ? "" : string.Create(invariant, $" | HDR, SDR white {SdrWhiteNits:F0} nits, ") +
+            (HdrVideo ? "HDR video: passthrough" : HdrProblem is null ? "SDR video" : $"HDR video as SDR ({HdrProblem})") +
+            string.Create(invariant, $", brighter {HdrContent.Brighter:P3} outside {HdrContent.Outside:P3}");
         return string.Create(invariant,
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
             $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(double.IsFinite(DisplayLimit) ? $" | on a {DisplayHz} Hz display" : "")}" +
-            $"{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
+            $"{hdr}{(TargetNote is string note ? " | " + note : "")}" +
             $"{cleanUp}{upscale}{fsr}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }

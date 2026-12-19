@@ -18,6 +18,9 @@ public sealed record DisplayColor(bool Hdr, double SdrWhiteNits)
 
     public static DisplayColor Sdr => new(false, ScRgbWhiteNits);
 
+    /// <summary>What SDR white is on this display, in scRGB terms: the "SDR content brightness" in HDR, otherwise 80 nits.</summary>
+    public double WhiteNits => Hdr && SdrWhiteNits > 0 ? SdrWhiteNits : ScRgbWhiteNits;
+
     /// <summary>Factor that brings a captured scRGB value back to the window's own 0..1 range.</summary>
     public float CaptureScale => Hdr && SdrWhiteNits > 0 ? (float)(ScRgbWhiteNits / SdrWhiteNits) : 1f;
 

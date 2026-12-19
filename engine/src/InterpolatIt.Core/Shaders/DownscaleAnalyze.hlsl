@@ -5,6 +5,8 @@
 //     written to extra rows below the planes (row 3H + tileY; columns [0,tilesX) = diff, [tilesX,2*tilesX) = luma).
 // One read-back of this single texture therefore delivers the tensor and the change statistics.
 
+#include "HdrColor.hlsl"
+
 cbuffer Params : register(b0)
 {
     float2 SrcTexSize;      // source texture size in pixels
@@ -12,7 +14,8 @@ cbuffer Params : register(b0)
     uint2  DstSize;         // inference width, height (multiples of 16)
     uint2  Taps;            // bilinear taps per axis; each tap integrates up to 2 source pixels
     uint   HasPrev;
-    uint3  _pad;
+    float  HdrWhite;        // > 0: the frame is in the HDR format and SDR white is this many nits
+    uint2  _pad;
 };
 
 Texture2D<float4>  Src  : register(t0);
@@ -48,6 +51,7 @@ void main(uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint gi : SV_G
             }
         }
         float3 c = sum / float(Taps.x * Taps.y);
+        if (HdrWhite > 0.0) c = FrameToSdrLook(c, HdrWhite);
 
         uint2 px = id.xy;
         Dst[px] = c.r;

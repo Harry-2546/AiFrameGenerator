@@ -5,14 +5,14 @@ cbuffer Settings : register(b0)
 {
     uint Width, Height, RowDepth, ColumnDepth;
     uint SideInset, TopInset, RowTiles, RowTileCount;
-    uint GuardTileCount, GuardDispatchWidth, Padding0, Padding1;
+    uint GuardTileCount, GuardDispatchWidth;
+    float Black;            // a pixel with no channel above this is black
+    uint Padding;
 };
 
 bool Visible(int2 p)
 {
-    // Include limited-range black, even if it was captured without a range conversion.
-    const float black = 16.5 / 255.0;
-    return any(Source.Load(int3(p, 0)).rgb > black);
+    return any(Source.Load(int3(p, 0)).rgb > Black);
 }
 
 groupshared uint Counts[64];

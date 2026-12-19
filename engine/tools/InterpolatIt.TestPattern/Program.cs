@@ -29,11 +29,23 @@ internal static unsafe class Program
         public Vector2 Size;
         public float BarX, BoxX;
         public uint Frame, Gray, Flags, Scene;
+        public float White;
+        public Vector3 Pad;
     }
 
     private const string PatternShader =
         """
-        cbuffer P : register(b0) { float2 Size; float BarX; float BoxX; uint Frame; uint Gray; uint Flags; uint Scene; };
+        cbuffer P : register(b0) { float2 Size; float BarX; float BoxX; uint Frame; uint Gray; uint Flags; uint Scene; float White; float3 Pad; };
+
+        // A bar of HDR levels (--hdr): from 0.0005 nits on the left to 1000 on the right in equal ratios, and below it
+        // the BT.2020 primaries at 100 nits, which are outside BT.709.
+        float3 Levels(float2 q)
+        {
+            if (q.y < 0.6) return 0.0005 * pow(2000000.0, q.x) / 80.0;
+            uint i = (uint)(q.x * 3);
+            float3 c = i == 0 ? float3(1.6605, -0.1246, -0.0182) : i == 1 ? float3(-0.5876, 1.1329, -0.1006) : float3(-0.0728, -0.0083, 1.1187);
+            return c * 100.0 / 80.0;
+        }
 
         float4 main(float4 pos : SV_Position) : SV_Target
         {
@@ -116,6 +128,12 @@ internal static unsafe class Program
                 else on = true;
                 c = on ? float3(1, 1, 1) : float3(0, 0, 0);
             }
+            if (White != 0)
+            {
+                float2 size = float2(Size.x * 0.4, 100), at = p - float2(Size.x - size.x - 180, Size.y - 130);
+                c = White > 0 && all(at >= 0) && all(at < size) ? Levels(at / size)
+                    : (c <= 0.04045 ? c / 12.92 : pow(abs((c + 0.055) / 1.055), 2.4)) * abs(White);
+            }
             return float4(c, 1);
         }
         """;
@@ -135,6 +153,10 @@ internal static unsafe class Program
             Console.WriteLine(
                 """
                 InterpolatIt.TestPattern [--fps F | --every N] [--size WxH] [--pos X,Y] [--seconds S] [--log FILE]
+                    [--hdr]              drawn in 16-bit scRGB with a bar of levels from 0.0005 to 1000 nits and
+                                         colours outside BT.709 (a display in HDR shows them)
+                    [--hdr-after S]      (with --hdr) the levels and colours appear only after S seconds
+                    [--topmost]          above the other windows, so that nothing covers it during a measurement
                     [--dup]              re-present the unchanged picture on every refresh (duplicate frames)
                     [--variable A-B]     random frame times between A and B milliseconds
                     [--cut-every N]      scene cut every N frames
@@ -185,7 +207,7 @@ internal static unsafe class Program
         int clientW = width, clientH = height;
         var rect = new RECT { Left = 0, Top = 0, Right = width, Bottom = height };
         User32.AdjustWindowRectEx(ref rect, User32.WS_OVERLAPPEDWINDOW, false, 0);
-        using var window = new Win32Window("InterpolatItTestPattern", title, User32.WS_OVERLAPPEDWINDOW, 0,
+        using var window = new Win32Window("InterpolatItTestPattern", title, User32.WS_OVERLAPPEDWINDOW, a.ContainsKey("topmost") ? 0x8u : 0u,
             posX, posY, rect.Width, rect.Height, 0, (hwnd, msg, wp, lp) =>
             {
                 switch (msg)
@@ -219,6 +241,13 @@ internal static unsafe class Program
         clientH = client.Height;
 
         using var chain = new WindowSwapChain(gpu, window.Handle, clientW, clientH);
+        float white = 0;
+        double hdrAfter = D("hdr-after", 0);
+        if (a.ContainsKey("hdr"))
+        {
+            if (chain.SetHdr(true) is string problem) { Console.Error.WriteLine(problem); return 2; }
+            white = (float)(InterpolatIt.Core.Capture.DisplayColor.Of(window.Handle).WhiteNits / 80);
+        }
         using var vs = gpu.Device.CreateVertexShader(ShaderLibrary.Compile("Fullscreen.hlsl", "main", "vs_5_0"));
         using var ps = gpu.Device.CreatePixelShader(ShaderLibrary.CompileSource(PatternShader, "TestPattern", "main", "ps_5_0"));
         using var constants = gpu.Device.CreateBuffer((uint)sizeof(Params), BindFlags.ConstantBuffer);
@@ -327,6 +356,7 @@ internal static unsafe class Program
                 Flags = (hud ? 1u : 0u) | (blipOn ? 2u : 0u) | (beep && (now - beepStart) % BeepPeriod < BeepLength ? 4u : 0u)
                         | (glowRate > 0 ? (uint)(2 + (glowIndex & 1)) << 8 : 0u),
                 Scene = scene,
+                White = elapsed >= hdrAfter ? white : -white,
             };
             using (gpu.UseContext())
             {

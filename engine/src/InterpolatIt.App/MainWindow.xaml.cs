@@ -698,6 +698,8 @@ public partial class MainWindow : Window
                 stats.Preparation,
                 stats.TargetNote,
                 BelowTargetReason(stats, now),
+                !stats.Hdr ? null : stats.HdrVideo ? Loc.T("effects.hdrVideo")
+                    : stats.HdrProblem is string noHdr ? Loc.T("effects.hdrAsSdr", noHdr) : Loc.T("effects.hdrDesktop"),
                 stats.TensorRtProblem is string trouble ? Loc.T("effects.tensorRtNotUsed", trouble) : null,
                 stats.CropStatus,
                 session.Options.Upscale ? stats.Upscaling

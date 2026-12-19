@@ -35,6 +35,13 @@ internal static unsafe class Program
         double D(string k, double fallback) => a.TryGetValue(k, out string? v) && v is not null ? double.Parse(v, CultureInfo.InvariantCulture) : fallback;
         if (uint.TryParse(a.GetValueOrDefault("av-process"), out uint audioProcess))
             return AvProbe.Run(audioProcess, (int)D("av-x", 1720), (int)D("av-y", 650), D("seconds", 12));
+        if (a.ContainsKey("hdr-levels")) return HdrProbe.Levels((int)D("x", 200), (int)D("y", 200));
+        if (a.ContainsKey("hdr-window"))
+        {
+            var measured = WindowEnumerator.FindByTitle(a.GetValueOrDefault("title") ?? "TestPattern");
+            if (measured is null) { Console.Error.WriteLine("no window with that title"); return 2; }
+            return HdrProbe.Window(measured.Handle, D("seconds", 5), a.GetValueOrDefault("region") ?? "0,0,1,1", D("keep", 0.1), a.ContainsKey("capture-only"), D("every", 0.04));
+        }
         if (a.ContainsKey("help"))
         {
             Console.WriteLine(
@@ -51,6 +58,13 @@ internal static unsafe class Program
                     [--standstill-real]        the pattern pauses during the measurement: what stays on screen
                                                meanwhile must be a real frame, not an in-between picture
                     [--dump-anomaly FILE.png]  save what is on screen when the pattern suddenly looks wrong
+                InterpolatIt.ScreenProbe --hdr-levels [--x X --y Y]
+                    brightness of known values (8-bit and 16-bit windows of its own) on the composed desktop, in nits
+                InterpolatIt.ScreenProbe --hdr-window --title TEXT [--seconds 5] [--region L,T,R,B] [--keep 0.1] [--capture-only] [--every 0.04]
+                    the window's own 16-bit picture against what the screen shows there, in nits; numbers only.
+                    Region: parts of the window, 0..1. Keep: share of the screen pictures, the best matching, compared.
+                    Capture-only: just the window's own picture; it may be covered then.
+                    Every: seconds between two screen pictures, 0 for all of them
                 exit code 3: another window covered the pattern during the measurement (inconclusive)
                 """);
             return 0;

@@ -23,6 +23,9 @@ public sealed unsafe class Synthesizer : IDisposable
     /// <summary>Per-channel difference up to which a pixel counts as unchanged between two captured frames.</summary>
     public const float UnchangedThreshold = 1.5f / 255f;
 
+    /// <summary>The same for frames in the HDR format, whose steps are finer.</summary>
+    public const float UnchangedThresholdHdr = 1.5f / HdrEncoding.MaxCode;
+
     /// <summary>Flow (in output pixels) below which an unchanged pixel is copied without looking any further.</summary>
     public const float SnapFlowPixels = 1.5f;
 
@@ -113,7 +116,7 @@ public sealed unsafe class Synthesizer : IDisposable
     /// Marks which pixels changed between the two real frames of the pair that is about to be rendered; every
     /// following <see cref="Render"/> copies the unchanged ones. Call once per pair.
     /// </summary>
-    public void BuildPairMask(ID3D11ShaderResourceView frameA, ID3D11ShaderResourceView frameB, int contentWidth, int contentHeight)
+    public void BuildPairMask(ID3D11ShaderResourceView frameA, ID3D11ShaderResourceView frameB, int contentWidth, int contentHeight, bool hdr = false)
     {
         if (_mask is null || contentWidth != _maskWidth || contentHeight != _maskHeight)
         {
@@ -128,7 +131,7 @@ public sealed unsafe class Synthesizer : IDisposable
             _maskRtv = _gpu.Device.CreateRenderTargetView(_mask);
         }
 
-        var p = new MaskParams { MaxX = contentWidth - 1, MaxY = contentHeight - 1, Threshold = UnchangedThreshold };
+        var p = new MaskParams { MaxX = contentWidth - 1, MaxY = contentHeight - 1, Threshold = hdr ? UnchangedThresholdHdr : UnchangedThreshold };
         var ctx = _gpu.Context;
         using (_gpu.UseContext())
         {

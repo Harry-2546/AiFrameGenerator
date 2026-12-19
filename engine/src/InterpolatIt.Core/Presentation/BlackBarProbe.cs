@@ -11,12 +11,19 @@ internal sealed unsafe class BlackBarProbe : IDisposable
 {
     private const double SampleInterval = 0.125;
 
+    /// <summary>A pixel with no channel above this is black. Includes limited-range black (16 of 255), even if it was
+    /// captured without a range conversion. Bars of an HDR video are 0, give or take the compression.</summary>
+    private const float Black = 16.5f / 255f;
+    private static readonly float BlackHdr = (float)HdrEncoding.PqEncode(0.05);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Parameters
     {
         public uint Width, Height, RowDepth, ColumnDepth;
         public uint SideInset, TopInset, RowTiles, RowTileCount;
-        public uint GuardTileCount, GuardDispatchWidth, Padding0, Padding1;
+        public uint GuardTileCount, GuardDispatchWidth;
+        public float Black;
+        public uint Padding;
     }
 
     private readonly GpuDevice _gpu;
@@ -106,7 +113,7 @@ internal sealed unsafe class BlackBarProbe : IDisposable
             RowDepth = (uint)BlackBarDetection.ScanDepth(_height),
             ColumnDepth = (uint)BlackBarDetection.ScanDepth(_width),
         };
-        Submit(frame, in args, _measure, _measurementTarget!, 2 * Math.Max(args.RowDepth, args.ColumnDepth), 2);
+        Submit(frame, args, _measure, _measurementTarget!, 2 * Math.Max(args.RowDepth, args.ColumnDepth), 2);
         _gpu.Context.CopyResource(_staging!, _measurement);
         _pending = true;
         _lastFrameId = frameId;
@@ -137,13 +144,14 @@ internal sealed unsafe class BlackBarProbe : IDisposable
             GuardTileCount = tileCount,
             GuardDispatchWidth = dispatchWidth,
         };
-        Submit(frame, in args, _guard, _occupiedTarget, dispatchWidth, (tileCount + dispatchWidth - 1) / dispatchWidth);
+        Submit(frame, args, _guard, _occupiedTarget, dispatchWidth, (tileCount + dispatchWidth - 1) / dispatchWidth);
     }
 
-    private void Submit(GpuFrame frame, in Parameters args, ID3D11ComputeShader shader,
+    private void Submit(GpuFrame frame, Parameters args, ID3D11ComputeShader shader,
         ID3D11UnorderedAccessView target, uint x, uint y)
     {
         var ctx = _gpu.Context;
+        args.Black = frame.Hdr ? BlackHdr : Black;
         ctx.UpdateSubresource(in args, _parameters);
         ctx.CSSetShader(shader);
         ctx.CSSetConstantBuffer(0, _parameters);

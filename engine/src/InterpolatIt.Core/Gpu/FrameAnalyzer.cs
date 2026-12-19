@@ -44,7 +44,9 @@ public sealed unsafe class FrameAnalyzer : IDisposable
         public Vector2 SrcContentSize;
         public uint DstW, DstH;
         public uint TapsX, TapsY;
-        public uint HasPrev, Pad0, Pad1, Pad2;
+        public uint HasPrev;
+        public float HdrWhite;
+        public uint Pad0, Pad1;
     }
 
     private readonly GpuDevice _gpu;
@@ -139,9 +141,15 @@ public sealed unsafe class FrameAnalyzer : IDisposable
     /// <summary>
     /// Runs the pass on <paramref name="source"/> and blocks until the result is read back.
     /// <paramref name="tensor"/> receives 3 x Height x Width fp16 values (planar RGB in [0,1]).
+    /// <para>
+    /// For a frame in the HDR format <paramref name="hdrWhite"/> is the SDR white level in nits. The tensor then holds the
+    /// picture as an SDR display would show it, with highlights compressed instead of cut off: that is the kind of
+    /// picture the networks were trained on and every threshold here was measured with. Only motion is read from it;
+    /// the pictures themselves are made from the full frames.
+    /// </para>
     /// </summary>
     public FrameStats Analyze(ID3D11ShaderResourceView source, int textureWidth, int textureHeight,
-        int contentWidth, int contentHeight, nint tensor)
+        int contentWidth, int contentHeight, nint tensor, double hdrWhite = 0)
     {
         if (_staging is null) throw new InvalidOperationException("Configure must be called first.");
         int cur = _current, prev = 1 - cur;
@@ -157,6 +165,7 @@ public sealed unsafe class FrameAnalyzer : IDisposable
             TapsX = TapCount(contentWidth, Width),
             TapsY = TapCount(contentHeight, Height),
             HasPrev = hasPrev ? 1u : 0u,
+            HdrWhite = (float)hdrWhite,
         };
 
         using (_gpu.UseContext())

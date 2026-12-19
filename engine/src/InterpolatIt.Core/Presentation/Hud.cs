@@ -32,6 +32,7 @@ public sealed unsafe class Hud : IDisposable
     private ID3D11Texture2D? _texture;
     private byte[] _pixels = [];
     private int _width, _height;
+    private bool _hdr;
     private string _key = "";
 
     public Hud(GpuDevice gpu) => _gpu = gpu;
@@ -88,12 +89,14 @@ public sealed unsafe class Hud : IDisposable
 
     /// <summary>
     /// Sets the lines to show (text is upper-cased; unsupported characters render as blanks). Call under the GPU
-    /// lock; the texture is only rebuilt when something changed.
+    /// lock; the texture is only rebuilt when something changed. For a 16-bit scRGB target
+    /// <paramref name="hdrWhite"/> is the scRGB value of SDR white, so that the readout is as bright as other windows;
+    /// 0 is for an 8-bit target.
     /// </summary>
-    public void SetText(ReadOnlySpan<HudRun[]> lines, int scale)
+    public void SetText(ReadOnlySpan<HudRun[]> lines, int scale, float hdrWhite = 0)
     {
         scale = Math.Clamp(scale, 1, 6);
-        string key = scale.ToString();
+        string key = $"{scale}/{hdrWhite}";
         int columns = 0;
         foreach (var line in lines)
         {
@@ -106,13 +109,15 @@ public sealed unsafe class Hud : IDisposable
 
         int cell = (GlyphW + 1) * scale, lineHeight = (GlyphH + 2) * scale;
         int width = columns * cell + 2 * Padding, height = lines.Length * lineHeight + 2 * Padding;
-        if (width != _width || height != _height || _texture is null)
+        bool hdr = hdrWhite > 0;
+        if (width != _width || height != _height || _texture is null || hdr != _hdr)
         {
             _texture?.Dispose();
             _width = width;
             _height = height;
+            _hdr = hdr;
             _pixels = new byte[width * height * 4];
-            var desc = new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.ShaderResource);
+            var desc = new Texture2DDescription(hdr ? Format.R16G16B16A16_Float : Format.B8G8R8A8_UNorm, (uint)width, (uint)height, 1, 1, BindFlags.ShaderResource);
             _texture = _gpu.Device.CreateTexture2D(in desc);
         }
 
@@ -143,9 +148,21 @@ public sealed unsafe class Hud : IDisposable
                     }
                 }
             }
-            _gpu.Context.UpdateSubresource(_texture, 0, null, (nint)p, (uint)(width * 4), (uint)(width * height * 4));
+            if (!hdr) _gpu.Context.UpdateSubresource(_texture, 0, null, (nint)p, (uint)(width * 4), (uint)(width * height * 4));
+            else
+            {
+                var light = new Half[width * height * 4];
+                for (int i = 0; i < width * height; i++)
+                {
+                    for (int c = 0; c < 3; c++) light[4 * i + c] = (Half)(Linear(p[4 * i + 2 - c] / 255.0) * hdrWhite);
+                    light[4 * i + 3] = (Half)1f;
+                }
+                fixed (Half* l = light) _gpu.Context.UpdateSubresource(_texture, 0, null, (nint)l, (uint)(width * 8), (uint)(width * height * 8));
+            }
         }
     }
+
+    private static double Linear(double v) => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
 
     /// <summary>Copies the readout into <paramref name="target"/> at (x, y), clipped to its size. Call under the GPU lock.</summary>
     public void Draw(ID3D11Texture2D target, int targetWidth, int targetHeight, int x, int y)

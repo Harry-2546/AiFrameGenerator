@@ -195,6 +195,7 @@ public sealed partial class InterpolationSession : IDisposable
     private HudOptions? _hudDrawn;
     private double _hudNextUpdate;
     private int _hudScale = 2;
+    private bool _hudLight;             // drawn for a 16-bit back buffer
 
     /// <summary>
     /// Draws the fps readout into the back buffer. Runs on the presenter thread under the GPU lock, just before
@@ -204,15 +205,17 @@ public sealed partial class InterpolationSession : IDisposable
     {
         if (_hudOptions is not { } options) return;
         double now = Qpc.Now;
-        if (now >= _hudNextUpdate || options != _hudDrawn)
+        if (now >= _hudNextUpdate || options != _hudDrawn || chain.Hdr != _hudLight)
         {
             _hudNextUpdate = now + 0.25;
             _hudDrawn = options;
             _hudScale = Presentation.Hud.ScaleFor(User32.GetDpiForWindow(_ctx.Overlay.Handle), chain.Height);
             var s = _ctx.Stats;
+            _hudLight = chain.Hdr;
+            float white = chain.Hdr ? (float)((s.SdrWhiteNits > 0 ? s.SdrWhiteNits : DisplayColor.ScRgbWhiteNits) / DisplayColor.ScRgbWhiteNits) : 0;
             _hud.SetText(options.Detailed
                 ? Presentation.Hud.FpsLines(s.SourceFps, s.VisibleTargetFps, s.ActualFps)
-                : Presentation.Hud.CompactLine(s.SourceFps, s.VisibleTargetFps, s.ActualFps, generating: !Options.Passthrough), _hudScale);
+                : Presentation.Hud.CompactLine(s.SourceFps, s.VisibleTargetFps, s.ActualFps, generating: !Options.Passthrough), _hudScale, white);
         }
         var (x, y) = Presentation.Hud.Place(options.Corner, chain.Width, chain.Height, _hud.Width, _hud.Height, _hudScale, fullscreen);
         _hud.Draw(chain.BackBuffer, chain.Width, chain.Height, x, y);
@@ -255,6 +258,7 @@ public sealed partial class InterpolationSession : IDisposable
         using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow, color.Current.Hdr || Options.ForceHdrCapture);
         using var store = new FrameStore(ctx.Gpu, realCapacity: 8, generatedCapacity: 1);
         using var upscaler = new UpscalePipeline(ctx);
+        using var hdr = new HdrFollower(this);
         WaitHandle[] handles = [capture.FrameSignal, ctx.Stop.Token.WaitHandle];
         long id = 0;
         double lastTime = double.NaN;
@@ -271,7 +275,7 @@ public sealed partial class InterpolationSession : IDisposable
                 using (frame)
                 {
                     ctx.Stats.Arrived.Mark();
-                    FollowDisplayColor(color, capture, store);
+                    FollowDisplayColor(color, capture, store, hdr);
                     if (!ctx.Enabled) continue;
                     int w = frame!.ContentWidth, h = frame.ContentHeight;
                     if (w != store.Width || h != store.Height)
@@ -284,7 +288,7 @@ public sealed partial class InterpolationSession : IDisposable
                         ctx.Stats.Height = h;
                     }
                     GpuFrame stored = store.StoreReal(frame, id);
-                    if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(stored.Texture, w, h, frame.Time);
+                    if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(hdr.ForRecording(stored), w, h, frame.Time);
                     bool upscaled = upscaler.Process(stored);
                     if (Qpc.Now - frame.Time > 0.1) continue;  // never display a frame from before the warm-up
                     long refresh;

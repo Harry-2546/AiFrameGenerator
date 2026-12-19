@@ -20,6 +20,9 @@ public sealed class WindowSwapChain : IDisposable
     public int Height { get; private set; }
     public bool TearingSupported { get; }
 
+    /// <summary>The back buffer is 16-bit scRGB (for HDR video) instead of 8-bit sRGB.</summary>
+    public bool Hdr { get; private set; }
+
     public WindowSwapChain(GpuDevice gpu, nint hwnd, int width, int height, bool waitable = false)
     {
         _gpu = gpu;
@@ -76,6 +79,42 @@ public sealed class WindowSwapChain : IDisposable
             Width = width;
             Height = height;
         }
+    }
+
+    /// <summary>
+    /// Changes the back buffer to 16-bit scRGB, which Windows shows with the absolute brightness in it, or back to 8-bit
+    /// sRGB, which it shows at the "SDR content brightness". Returns why it is not possible, or null when done. What was
+    /// presented last stays on the screen until the next present.
+    /// </summary>
+    public string? SetHdr(bool hdr)
+    {
+        if (hdr == Hdr) return null;
+        using (_gpu.UseContext())
+        {
+            try
+            {
+                using var chain = SwapChain.QueryInterfaceOrNull<IDXGISwapChain3>();
+                if (chain is null) return "this Windows version has no HDR swap chains";
+                Reformat(chain, hdr);
+                if (!hdr || (chain.CheckColorSpaceSupport(ColorSpaceType.RgbFullG10NoneP709) & SwapChainColorSpaceSupportFlags.Present) != 0) return null;
+                Reformat(chain, false);
+                return "the display does not take 16-bit scRGB pictures";
+            }
+            catch (SharpGen.Runtime.SharpGenException e)
+            {
+                return $"the graphics driver refused a 16-bit swap chain ({e.Message.Trim()})";
+            }
+        }
+    }
+
+    private void Reformat(IDXGISwapChain3 chain, bool hdr)
+    {
+        ReleaseBackBuffer();
+        _gpu.Context.ClearState();
+        _gpu.Context.Flush();
+        chain.ResizeBuffers(0, (uint)Width, (uint)Height, hdr ? Format.R16G16B16A16_Float : Format.B8G8R8A8_UNorm, _flags).CheckError();
+        chain.SetColorSpace1(hdr ? ColorSpaceType.RgbFullG10NoneP709 : ColorSpaceType.RgbFullG22NoneP709);
+        Hdr = hdr;
     }
 
     /// <summary>Presents the back buffer. Call under the GPU lock; the back-buffer views stay valid in D3D11.</summary>

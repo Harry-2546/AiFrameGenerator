@@ -102,6 +102,9 @@ public sealed class EngineOptions
     /// conversion back to 8 bits on an SDR display, where the result must equal an 8-bit capture.</summary>
     public bool ForceHdrCapture { get; init; }
 
+    /// <summary>How HDR video on a display in HDR is treated; see <see cref="HdrVideoMode"/>.</summary>
+    public HdrVideoMode HdrVideo { get; init; }
+
     /// <summary>Diagnostics: write a few in-between frames together with the two real frames they were made
     /// from (PNG) into this folder, once the session has been interpolating for a few seconds.</summary>
     public string? DumpFramesDirectory { get; init; }
@@ -109,6 +112,20 @@ public sealed class EngineOptions
     /// <summary>Ask the GPU scheduler to run the engine's work ahead of other applications' (see
     /// <see cref="Gpu.GpuDevice.RaiseSchedulingPriority"/>).</summary>
     public bool RaiseGpuPriority { get; init; } = true;
+}
+
+/// <summary>What happens with the brightness of a window on a display in HDR.</summary>
+public enum HdrVideoMode
+{
+    /// <summary>HDR video is recognised and shown with its own brightness; anything else is handled as SDR.</summary>
+    Auto,
+
+    /// <summary>Everything is handled as SDR: shadows in 8 bits, highlights clipped at SDR white (tests).</summary>
+    Never,
+
+    /// <summary>Every 16-bit capture is handled as HDR video (tests; with <see cref="EngineOptions.ForceHdrCapture"/>
+    /// also on an SDR display).</summary>
+    Always,
 }
 
 public enum EngineState

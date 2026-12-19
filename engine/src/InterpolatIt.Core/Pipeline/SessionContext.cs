@@ -44,6 +44,9 @@ internal sealed class SessionContext
     /// <summary>User setting: FSR 1 sharpening of what the overlay shows, 0 = off, 1 = FSR's strongest, up to 2.</summary>
     public volatile float Sharpening;
 
+    /// <summary>Why the overlay cannot show HDR pictures, once it was tried. The pipeline then makes 8-bit ones.</summary>
+    public volatile string? HdrProblem;
+
     /// <summary>Size of the picture currently being captured; the overlay only shows frames of this size.</summary>
     public volatile int ContentWidth, ContentHeight;
 

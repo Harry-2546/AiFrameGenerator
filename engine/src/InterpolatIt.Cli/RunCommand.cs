@@ -49,6 +49,8 @@ internal static class RunCommand
             TraceEvents = a.Has("trace"),
             DumpFramesDirectory = a.Get("dump-frames"),
             ForceHdrCapture = a.Has("force-16bit"),
+            HdrVideo = Enum.TryParse(a.Get("hdr-video") ?? "auto", ignoreCase: true, out HdrVideoMode hdrVideo) ? hdrVideo
+                : throw new ArgumentException($"--hdr-video is auto, never or always, not {a.Get("hdr-video")}"),
             TensorRtDirectory = a.Get("tensorrt"),
             CacheDirectory = a.Get("cache"),
         };
@@ -57,7 +59,7 @@ internal static class RunCommand
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.Set(); };
         Console.WriteLine($"target: {window}");
         var color = DisplayColor.Of(window.Handle);
-        Console.WriteLine(color.Hdr ? $"color : HDR, SDR content {color.SdrWhiteNits:F0} nits (16-bit capture, scaled by {color.CaptureScale:F3})" : "color : SDR (8-bit capture)");
+        Console.WriteLine(color.Hdr ? $"color : HDR, SDR content {color.SdrWhiteNits:F0} nits (16-bit capture)" : "color : SDR (8-bit capture)");
 
         InterpolationSession session;
         try
@@ -140,7 +142,8 @@ internal static class RunCommand
                                       $"arriving {s.Arrived.Rate(),6:F1}  delay {s.DelayMs,5:F1} ms  lag {s.Lag}  late {s.LatePresents}  stale {s.StaleDropped}  " +
                                       $"miss {s.Misses}  dup {s.Duplicates}  {s.Pacing}" +
                                       (s.InferenceMs > 0 ? $"  infer {s.InferenceMs:F1} ms @ {s.InferenceWidth}x{s.InferenceHeight}" : "") +
-                                      (s.Enhancing ? $"  clean-up {s.EnhanceMs:F1} ms" : ""));
+                                      (s.Enhancing ? $"  clean-up {s.EnhanceMs:F1} ms" : "") +
+                                      (s.Hdr ? $"  {(s.HdrVideo ? "HDR video" : "SDR video")} (brighter {s.HdrContent.Brighter:P3}, outside {s.HdrContent.Outside:P3})" : ""));
                 if (seconds > 0 && elapsed >= seconds) break;
             }
             if (recording && session.RecordingState is { Finished: false })
@@ -152,6 +155,7 @@ internal static class RunCommand
                 Console.WriteLine(s.Enhancing
                     ? $"clean-up: active at the end, {s.EnhanceMs:F1} ms per real frame at {s.EnhanceWidth}x{s.EnhanceHeight}"
                     : $"clean-up: not active at the end ({s.EnhanceProblem ?? "nothing was being shown"})");
+            if (s.Hdr) Console.WriteLine($"color : {(s.HdrVideo ? "HDR video: passthrough" : s.HdrProblem is null ? "HDR desktop (SDR video)" : $"HDR video as SDR: {s.HdrProblem}")}");
             if (session.StopReason is string reason) Console.WriteLine("stopped: " + reason);
             return s.State == EngineState.Failed ? 1 : 0;
         }

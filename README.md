@@ -22,7 +22,7 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 - **RIFE 4.6 to 4.26.** Nine versions to choose from, including two lite ones. RIFE 4.6 is the default.
 - **TensorRT or DirectML.** NVIDIA RTX cards run the network with TensorRT after a one-click download from NVIDIA. Every other DirectX 12 card uses DirectML.
 - **Output rates.** By default a frame on every refresh of your display, whatever its rate. Or 2×, 3× or 4× the source, or a fixed rate from 48 FPS up to the display's own. When the card cannot keep up, the output steps down to every second refresh instead of stuttering.
-- **HDR displays.** With Windows HDR on, frames are captured in 16 bits and shown at the same brightness as in the browser.
+- **HDR displays.** With Windows HDR on, the picture has the same brightness as in the browser. HDR video is recognised and shown in HDR, with its shadows, highlights and wide colours: [how it was measured](docs/hdr-video.md).
 - **Clean cuts.** Scene changes are detected, also in dark and letterboxed films, so different shots are never blended.
 - **Picture.** Optional 21:9, 2.35:1 and 2.39:1 crops and automatic black-bar removal for wide screens. Optional AMD FSR 1 sharpening with a strength slider, and FSR 1 upscaling of a crop, on any graphics card. Optional NVIDIA RTX Video upscaling.
 - **25 languages and 9 colour themes.** The interface speaks English, Bulgarian, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian, Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish, Swedish and Ukrainian, and comes in green (the default), blue, teal, violet, rose, crimson, amber, graphite or light. Both switch at once, also while a video runs.
@@ -70,6 +70,7 @@ Results from other graphics cards are collected with the Benchmark button. With 
 - DRM-protected video and exclusive fullscreen games may not be capturable.
 - **Filter duplicate frames** is meant for game streams that send each picture twice. Leave it off for films.
 - With displays of different refresh rates, Windows draws all of them at the rate of the fastest. On a slower one the output follows that rate too, and the display shows as many of the frames as it can.
+- HDR video is recognised by its highlights or wide-gamut colours. Until the first of them appears it is shown as SDR, with shadows in 8 bits. Recordings of HDR video are SDR, and RTX Video upscaling pauses during it. [Details](docs/hdr-video.md#limits).
 - FSR 1 sharpening and upscaling apply to the picture the overlay shows, so they need frame generation or another picture option to be running. FSR 1 upscaling has something to enlarge only when a crop or the black-bar removal zooms the picture: the overlay is as large as the window, and the browser has already scaled the video to it.
 - AI upscaling depends on the RTX Video setting of the NVIDIA driver and supports pictures up to about 2560 × 1440.
 

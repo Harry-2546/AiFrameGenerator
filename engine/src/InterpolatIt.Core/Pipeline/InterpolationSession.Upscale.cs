@@ -9,6 +9,8 @@ public sealed partial class InterpolationSession
     /// <summary>Applies driver-verified RTX VSR to accepted real frames before they are presented or interpolated.</summary>
     private sealed class UpscalePipeline(SessionContext context) : IDisposable
     {
+        private const string NotForHdr = "RTX Video is paused: NVIDIA's enlargement takes SDR pictures, and this is HDR video";
+
         private VideoEnhancer? _enhancer;
         private (int Width, int Height) _checkedSize;
 
@@ -17,7 +19,7 @@ public sealed partial class InterpolationSession
         /// <summary>Releases the video processor when the feature is switched off, including while capture is idle.</summary>
         public void Synchronize()
         {
-            if (Wanted || _checkedSize == default) return;
+            if (Wanted || (_checkedSize == default && context.Stats.UpscaleProblem is null)) return;
             Dispose();
             _checkedSize = default;
             context.Stats.UpscaleProblem = null;
@@ -28,6 +30,14 @@ public sealed partial class InterpolationSession
         {
             Synchronize();
             if (!Wanted) return false;
+            if (frame.Hdr)
+            {
+                // Also lets go of the 8-bit frames it knows; with the next one of those it starts anew.
+                if (_enhancer is not null || context.Stats.UpscaleProblem != NotForHdr) Unavailable(NotForHdr);
+                _checkedSize = default;
+                return false;
+            }
+            if (context.Stats.UpscaleProblem == NotForHdr) context.Stats.UpscaleProblem = null;
             var size = (frame.Width, frame.Height);
             if (_checkedSize != size)
             {
