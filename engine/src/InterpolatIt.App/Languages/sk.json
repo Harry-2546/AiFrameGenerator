@@ -168,6 +168,7 @@
   "about.version": "Verzia {0}",
   "about.text": "Bezplatný softvér. Všetko spracovanie prebieha na tomto počítači. Medziľahlé snímky vznikajú pomocou RIFE od hzwer (Practical-RIFE) a modul vychádza z Interpolate-it od Erika Robbertsa. Ďakujeme obom aj všetkým uvedeným nižšie.",
   "about.madeBy": "Vytvoril bozsi-debug s pomocou OpenAI Codex a Anthropic Claude Code.",
+  "about.support": "Podporiť na Ko-fi",
   "about.licenses": "Licencie",
   "about.notices": "Oznámenia tretích strán",
   "about.unreadable": "Súbor s licenciou sa nepodarilo prečítať: {0}"

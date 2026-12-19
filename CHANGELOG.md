@@ -3,6 +3,7 @@
 ## 1.4.1
 
 - **Blacks in HDR video.** With frame generation on, the shadows of real HDR video (YouTube HDR, films) turned black and its highlights were clipped (reported on Reddit with an RTX 5070 Ti). The app brought every picture on an HDR display to 8 bits, which is right for SDR video but has nothing between black and 0.075 nits. HDR video is now recognised and keeps its brightness and colours from 0 nits up: frames are kept in HDR10's own format and the overlay shows them in 16 bits. SDR video on an HDR desktop is handled as before. The status block says which of the two it is. Recordings stay SDR, and RTX Video upscaling pauses during HDR video. [Measurements](docs/hdr-video.md).
+- A quiet Support on Ko-fi link in About; hidden in Store builds.
 
 ## 1.4.0
 

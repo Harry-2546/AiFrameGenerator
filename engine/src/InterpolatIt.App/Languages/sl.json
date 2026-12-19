@@ -168,6 +168,7 @@
   "about.version": "Različica {0}",
   "about.text": "Brezplačna programska oprema. Vsa obdelava poteka v tem računalniku. Vmesne sličice nastanejo z RIFE avtorja hzwer (Practical-RIFE), mehanizem pa temelji na Interpolate-it avtorja Erika Robbertsa. Hvala obema in vsem, navedenim spodaj.",
   "about.madeBy": "Izdelal bozsi-debug z OpenAI Codex in Anthropic Claude Code.",
+  "about.support": "Podpri na Ko-fi",
   "about.licenses": "Licence",
   "about.notices": "Obvestila tretjih oseb",
   "about.unreadable": "Datoteke z licenco ni bilo mogoče prebrati: {0}"

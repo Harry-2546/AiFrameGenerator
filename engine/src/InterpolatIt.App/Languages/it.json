@@ -168,6 +168,7 @@
   "about.version": "Versione {0}",
   "about.text": "Software gratuito. Tutta l'elaborazione avviene su questo PC. I fotogrammi intermedi sono creati con RIFE di hzwer (Practical-RIFE) e il motore si basa su Interpolate-it di Erik Robberts. Grazie a entrambi e a tutti i nomi elencati di seguito.",
   "about.madeBy": "Creato da bozsi-debug con OpenAI Codex e Anthropic Claude Code.",
+  "about.support": "Sostieni su Ko-fi",
   "about.licenses": "Licenze",
   "about.notices": "Avvisi di terze parti",
   "about.unreadable": "Impossibile leggere il file di licenza: {0}"

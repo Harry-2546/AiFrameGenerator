@@ -168,6 +168,7 @@
   "about.version": "Versioon {0}",
   "about.text": "Tasuta tarkvara. Kogu töötlemine toimub sellel arvutil. Vahekaadrid tehakse hzweri RIFE-ga (Practical-RIFE) ning mootor põhineb Erik Robbertsi rakendusel Interpolate-it. Aitäh mõlemale ja kõigile allpool loetletutele.",
   "about.madeBy": "Valmistanud bozsi-debug koos OpenAI Codexi ja Anthropic Claude Code'iga.",
+  "about.support": "Toeta Ko-fis",
   "about.licenses": "Litsentsid",
   "about.notices": "Kolmandate osapoolte teated",
   "about.unreadable": "Litsentsifaili ei õnnestunud lugeda: {0}"

@@ -101,6 +101,8 @@ bozsi-debug directed the project and tested it on real films. The code was writt
 
 The full list with all license texts is in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). TensorRT is NVIDIA's proprietary software and is not part of this repository or the download. The program fetches it from NVIDIA only when you ask for it.
 
+Free and open source. If you like it, you can support it on [Ko-fi](https://ko-fi.com/keksz). Never required.
+
 ## License
 
 [MIT](LICENSE). Not affiliated with NVIDIA, Microsoft or the makers of any player or browser.

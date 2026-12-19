@@ -168,6 +168,7 @@
   "about.version": "Version {0}",
   "about.text": "Gratis software. Al behandling foregår på denne pc. Mellembillederne laves med RIFE af hzwer (Practical-RIFE), og motoren bygger på Interpolate-it af Erik Robberts. Tak til dem begge og til alle nævnt nedenfor.",
   "about.madeBy": "Lavet af bozsi-debug med OpenAI Codex og Anthropic Claude Code.",
+  "about.support": "Støt på Ko-fi",
   "about.licenses": "Licenser",
   "about.notices": "Meddelelser om tredjepartskomponenter",
   "about.unreadable": "Licensfilen kunne ikke læses: {0}"

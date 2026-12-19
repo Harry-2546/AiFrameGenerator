@@ -13,6 +13,10 @@
             <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource AppMuted}">
                 <Run Text="{local:T about.madeBy}"/> <Run Text="https://github.com/bozsi-debug/AiFrameGenerator"/>
             </TextBlock>
+            <!-- Shown by the code, except in a Store build. Nothing is contacted until it is clicked. -->
+            <TextBlock x:Name="SupportText" Margin="0,8,0,0" Visibility="Collapsed">
+                <Hyperlink x:Name="SupportLink" Foreground="{DynamicResource AppAccent}"><Run Text="{local:T about.support}"/></Hyperlink>
+            </TextBlock>
             <TextBlock Text="{local:T about.licenses}" FontWeight="SemiBold" Margin="0,16,0,6"/>
         </StackPanel>
         <TextBox x:Name="NoticesText" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"

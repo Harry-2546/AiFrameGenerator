@@ -168,6 +168,7 @@
   "about.version": "Έκδοση {0}",
   "about.text": "Δωρεάν λογισμικό. Όλη η επεξεργασία γίνεται σε αυτόν τον υπολογιστή. Τα ενδιάμεσα καρέ δημιουργούνται με το RIFE του hzwer (Practical-RIFE) και η μηχανή βασίζεται στο Interpolate-it του Erik Robberts. Ευχαριστούμε και τους δύο, καθώς και όλους όσους αναφέρονται παρακάτω.",
   "about.madeBy": "Δημιουργήθηκε από τον bozsi-debug με το OpenAI Codex και το Anthropic Claude Code.",
+  "about.support": "Υποστήριξη στο Ko-fi",
   "about.licenses": "Άδειες χρήσης",
   "about.notices": "Σημειώσεις τρίτων",
   "about.unreadable": "Δεν ήταν δυνατή η ανάγνωση του αρχείου άδειας χρήσης: {0}"

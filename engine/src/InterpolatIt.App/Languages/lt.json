@@ -168,6 +168,7 @@
   "about.version": "Versija {0}",
   "about.text": "Nemokama programinė įranga. Visas apdorojimas vyksta šiame kompiuteryje. Tarpinius kadrus kuria hzwer RIFE (Practical-RIFE), o variklis paremtas Erik Robberts Interpolate-it. Ačiū abiem ir visiems, išvardytiems žemiau.",
   "about.madeBy": "Sukūrė bozsi-debug naudodamas OpenAI Codex ir Anthropic Claude Code.",
+  "about.support": "Paremti „Ko-fi“",
   "about.licenses": "Licencijos",
   "about.notices": "Trečiųjų šalių pranešimai",
   "about.unreadable": "Nepavyko perskaityti licencijos failo: {0}"

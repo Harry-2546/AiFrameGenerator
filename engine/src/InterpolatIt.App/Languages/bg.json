@@ -168,6 +168,7 @@
   "about.version": "Версия {0}",
   "about.text": "Свободен софтуер. Цялата обработка се извършва на този компютър. Междинните кадри се създават с RIFE от hzwer (Practical-RIFE), а механизмът се основава на Interpolate-it от Erik Robberts. Благодарим на двамата, както и на всички изброени по-долу.",
   "about.madeBy": "Създадено от bozsi-debug с OpenAI Codex и Anthropic Claude Code.",
+  "about.support": "Подкрепете в Ko-fi",
   "about.licenses": "Лицензи",
   "about.notices": "Бележки за трети страни",
   "about.unreadable": "Файлът с лиценза не можа да бъде прочетен: {0}"

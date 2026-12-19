@@ -168,6 +168,7 @@
   "about.version": "Version {0}",
   "about.text": "Fri programvara. All bearbetning sker på den här datorn. Mellanbildrutorna skapas med RIFE av hzwer (Practical-RIFE), och motorn bygger på Interpolate-it av Erik Robberts. Tack till er båda, och till alla som nämns nedan.",
   "about.madeBy": "Skapad av bozsi-debug med OpenAI Codex och Anthropic Claude Code.",
+  "about.support": "Stöd på Ko-fi",
   "about.licenses": "Licenser",
   "about.notices": "Meddelanden om tredjepartskomponenter",
   "about.unreadable": "Licensfilen kunde inte läsas: {0}"

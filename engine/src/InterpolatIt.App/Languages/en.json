@@ -168,6 +168,7 @@
   "about.version": "Version {0}",
   "about.text": "Free software. All processing happens on this PC. The in-between frames are made with RIFE by hzwer (Practical-RIFE), and the engine is based on Interpolate-it by Erik Robberts. Thank you to both, and to everyone listed below.",
   "about.madeBy": "Made by bozsi-debug with OpenAI Codex and Anthropic Claude Code.",
+  "about.support": "Support on Ko-fi",
   "about.licenses": "Licenses",
   "about.notices": "Third-party notices",
   "about.unreadable": "The license file could not be read: {0}"

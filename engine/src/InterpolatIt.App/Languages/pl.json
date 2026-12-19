@@ -168,6 +168,7 @@
   "about.version": "Wersja {0}",
   "about.text": "Oprogramowanie bezpłatne. Całe przetwarzanie odbywa się na tym komputerze. Klatki pośrednie są tworzone za pomocą RIFE autorstwa hzwer (Practical-RIFE), a silnik jest oparty na Interpolate-it autorstwa Erika Robbertsa. Dziękujemy im obu oraz wszystkim wymienionym poniżej.",
   "about.madeBy": "Stworzone przez bozsi-debug z użyciem OpenAI Codex i Anthropic Claude Code.",
+  "about.support": "Wesprzyj na Ko-fi",
   "about.licenses": "Licencje",
   "about.notices": "Informacje o oprogramowaniu firm trzecich",
   "about.unreadable": "Nie można odczytać pliku licencji: {0}"

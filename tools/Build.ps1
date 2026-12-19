@@ -1,4 +1,5 @@
-param([switch]$NoRestore)
+# -StoreBuild: for the Microsoft Store, without the "Support on Ko-fi" link.
+param([switch]$NoRestore, [switch]$StoreBuild)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -26,7 +27,7 @@ $staged = Join-Path $work ('publish-' + [guid]::NewGuid().ToString('N'))
 [string[]]$restore = if ($NoRestore) { '--no-restore' } else { '--source', 'https://api.nuget.org/v3/index.json' }
 Push-Location $engine
 try {
-    & $sdk publish src/InterpolatIt.App/InterpolatIt.App.csproj -c Release -r win-x64 --self-contained true --disable-build-servers -o $staged @restore
+    & $sdk publish src/InterpolatIt.App/InterpolatIt.App.csproj -c Release -r win-x64 --self-contained true --disable-build-servers -o $staged "-p:StoreBuild=$($StoreBuild.ToString().ToLowerInvariant())" @restore
     if ($LASTEXITCODE -ne 0) { throw 'Capture runtime build failed.' }
 }
 finally { Pop-Location }

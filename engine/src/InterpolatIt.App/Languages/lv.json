@@ -168,6 +168,7 @@
   "about.version": "Versija {0}",
   "about.text": "Bezmaksas programmatūra. Visa apstrāde notiek šajā datorā. Starpkadrus izveido ar hzwer RIFE (Practical-RIFE), un dzinējs ir balstīts uz Erika Robertsa Interpolate-it. Paldies abiem un visiem, kas minēti zemāk.",
   "about.madeBy": "Izveidoja bozsi-debug ar OpenAI Codex un Anthropic Claude Code.",
+  "about.support": "Atbalstīt vietnē Ko-fi",
   "about.licenses": "Licences",
   "about.notices": "Trešo pušu paziņojumi",
   "about.unreadable": "Licences failu neizdevās nolasīt: {0}"

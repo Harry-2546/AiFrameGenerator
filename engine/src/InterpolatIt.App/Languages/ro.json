@@ -168,6 +168,7 @@
   "about.version": "Versiunea {0}",
   "about.text": "Software gratuit. Toată procesarea are loc pe acest PC. Cadrele intermediare sunt create cu RIFE de hzwer (Practical-RIFE), iar motorul se bazează pe Interpolate-it de Erik Robberts. Mulțumim ambilor, precum și tuturor celor enumerați mai jos.",
   "about.madeBy": "Realizat de bozsi-debug cu OpenAI Codex și Anthropic Claude Code.",
+  "about.support": "Susține pe Ko-fi",
   "about.licenses": "Licențe",
   "about.notices": "Note ale terților",
   "about.unreadable": "Fișierul de licență nu a putut fi citit: {0}"

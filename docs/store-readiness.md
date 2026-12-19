@@ -19,6 +19,8 @@ Groundwork for a free Microsoft Store release. State of 2026-12-07, measured on 
 - **Hardware.** RTX cards are offered TensorRT. GTX 10 and 16, AMD and Intel get DirectML only. GTX 16 cards could use TensorRT in the previous build. `SystemReport` holds the same data as JSON for a later report feature.
 - **Log.** Each start writes `data/capture/last-session.log` with a line every 5 seconds while processing. It stays on the PC.
 
+- **Store build.** `tools/Build.ps1 -StoreBuild` (or `-p:StoreBuild=true` for the app project) leaves out the "Support on Ko-fi" link in the About window. The default is false. There is no Store packaging script yet; it must set this flag.
+
 ## Models
 
 All nine are available. Each matched the original network in PyTorch and passed a load and one-inference test on both engines. The times are for a single first inference, so they vary between runs.

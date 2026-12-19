@@ -168,6 +168,7 @@
   "about.version": "Versie {0}",
   "about.text": "Gratis software. Alle verwerking vindt plaats op deze pc. De tussenliggende frames worden gemaakt met RIFE van hzwer (Practical-RIFE) en de engine is gebaseerd op Interpolate-it van Erik Robberts. Dank aan beiden en aan iedereen die hieronder wordt genoemd.",
   "about.madeBy": "Gemaakt door bozsi-debug met OpenAI Codex en Anthropic Claude Code.",
+  "about.support": "Steun via Ko-fi",
   "about.licenses": "Licenties",
   "about.notices": "Kennisgevingen van derden",
   "about.unreadable": "Het licentiebestand kon niet worden gelezen: {0}"

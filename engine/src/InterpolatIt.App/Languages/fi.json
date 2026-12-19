@@ -168,6 +168,7 @@
   "about.version": "Versio {0}",
   "about.text": "Ilmainen ohjelmisto. Kaikki käsittely tapahtuu tällä tietokoneella. Välikehykset luodaan hzwerin RIFE:llä (Practical-RIFE), ja moottori perustuu Erik Robbertsin Interpolate-it-ohjelmaan. Kiitos molemmille sekä kaikille alla mainituille.",
   "about.madeBy": "Tekijä bozsi-debug OpenAI Codexin ja Anthropic Claude Coden avulla.",
+  "about.support": "Tue Ko-fissa",
   "about.licenses": "Lisenssit",
   "about.notices": "Kolmansien osapuolten ilmoitukset",
   "about.unreadable": "Lisenssitiedostoa ei voitu lukea: {0}"

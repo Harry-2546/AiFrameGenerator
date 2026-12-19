@@ -168,6 +168,7 @@
   "about.version": "Version {0}",
   "about.text": "Logiciel libre. Tout le traitement s'effectue sur ce PC. Les images intermédiaires sont créées avec RIFE de hzwer (Practical-RIFE), et le moteur est basé sur Interpolate-it d'Erik Robberts. Merci à tous les deux, ainsi qu'à toutes les personnes citées ci-dessous.",
   "about.madeBy": "Créé par bozsi-debug avec OpenAI Codex et Anthropic Claude Code.",
+  "about.support": "Soutenir sur Ko-fi",
   "about.licenses": "Licences",
   "about.notices": "Mentions relatives aux composants tiers",
   "about.unreadable": "Impossible de lire le fichier de licence : {0}"

@@ -168,6 +168,7 @@
   "about.version": "Версія {0}",
   "about.text": "Безкоштовне програмне забезпечення. Уся обробка відбувається на цьому ПК. Проміжні кадри створюються за допомогою RIFE від hzwer (Practical-RIFE), а рушій ґрунтується на Interpolate-it від Erik Robberts. Дякуємо обом, а також усім, хто перелічений нижче.",
   "about.madeBy": "Створено bozsi-debug за допомогою OpenAI Codex і Anthropic Claude Code.",
+  "about.support": "Підтримати на Ko-fi",
   "about.licenses": "Ліцензії",
   "about.notices": "Повідомлення третіх сторін",
   "about.unreadable": "Не вдалося прочитати файл ліцензії: {0}"

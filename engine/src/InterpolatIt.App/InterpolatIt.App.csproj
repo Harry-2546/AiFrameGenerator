@@ -21,7 +21,14 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- No satellite assemblies: the interface texts are the embedded Languages/*.json (see Loc.cs). -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- For the Microsoft Store (-p:StoreBuild=true): leaves out the "Support on Ko-fi" link in the About window. -->
+    <StoreBuild Condition="'$(StoreBuild)' == ''">false</StoreBuild>
   </PropertyGroup>
+
+  <!-- Goes into the runtimeconfig.json next to the program; AboutWindow reads it. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="InterpolatIt.StoreBuild" Value="$(StoreBuild)" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\InterpolatIt.Core\InterpolatIt.Core.csproj" />

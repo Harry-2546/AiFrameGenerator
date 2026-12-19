@@ -168,6 +168,7 @@
   "about.version": "Verzió: {0}",
   "about.text": "Ingyenes szoftver. Minden feldolgozás ezen a számítógépen történik. A közbülső képkockákat hzwer RIFE-ja (Practical-RIFE) készíti, a motor pedig Erik Robberts Interpolate-it programján alapul. Köszönet mindkettőjüknek, és mindenkinek, aki alább szerepel.",
   "about.madeBy": "Készítette: bozsi-debug az OpenAI Codex és az Anthropic Claude Code segítségével.",
+  "about.support": "Támogatás a Ko-fin",
   "about.licenses": "Licencek",
   "about.notices": "Harmadik féltől származó közlemények",
   "about.unreadable": "A licencfájlt nem sikerült beolvasni: {0}"
