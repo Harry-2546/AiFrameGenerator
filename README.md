@@ -2,9 +2,11 @@
 
 AI frame generation for any window on Windows. Play a film in your browser, pick its window, and RIFE adds the in-between frames on your graphics card, up to 200 FPS. The browser keeps the sound, subtitles and controls. Everything runs locally.
 
-[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [License](LICENSE)
+[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [Support](#support) · [License](LICENSE)
 
-> **New in 1.4:** an optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. And on 1080p displays and laptops the window no longer opens with its title bar above the screen.
+> **New in 1.4.1:** real **HDR video** keeps its blacks, highlights and wide colours with frame generation on. Shadows used to turn black. [How it was measured](docs/hdr-video.md).
+>
+> **Since 1.4:** an optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. And on 1080p displays and laptops the window no longer opens with its title bar above the screen.
 >
 > **Since 1.3:** **FSR 1 sharpening** on any graphics card, with a 0–200% slider and Low / Medium / High presets, and FSR 1 upscaling for the fullscreen crop. The interface speaks **25 European languages** and comes in **9 colour themes**; both switch at once, also while a video plays. Scene cuts are recognised in a browser window as well, also between two shots of one set, so a music video no longer shows morphed in-between frames at its cuts.
 >
@@ -101,7 +103,11 @@ bozsi-debug directed the project and tested it on real films. The code was writt
 
 The full list with all license texts is in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). TensorRT is NVIDIA's proprietary software and is not part of this repository or the download. The program fetches it from NVIDIA only when you ask for it.
 
-Free and open source. If you like it, you can support it on [Ko-fi](https://ko-fi.com/keksz). Never required.
+## Support
+
+AI Frame Generator is free and open source. If you like it, you can support its development on Ko-fi: **[ko-fi.com/keksz](https://ko-fi.com/keksz)**. Never required.
+
+Sharing a [benchmark result](docs/benchmarks.md) or reporting a problem in an [issue](https://github.com/bozsi-debug/AiFrameGenerator/issues) helps just as much.
 
 ## License
 
