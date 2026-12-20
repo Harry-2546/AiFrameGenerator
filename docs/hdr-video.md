@@ -33,7 +33,16 @@ SDR content on an HDR desktop stays on the way of 1.2.0.
 
 ## Checked after the change
 
-With frame generation on (24 → 200 FPS, TensorRT, no late or missed frame), on a test window with known levels from 0.0005 to 900 nits: shadows 0.0069 → 0.0068, 0.0319 → 0.0315 and 0.0693 → 0.0695 nits, highlights 641.5 → 640.6, and no shadow turned black. The tolerance is half a step of 10-bit PQ: 6 % at 0.005 nits, 2 % at 0.1, 0.5 % from 10 nits up. Unit tests hold this from 0 to 10,000 nits.
+A YouTube HDR video at 60 FPS in a 3440 × 1392 browser window, frame generation on (RIFE 4.6, TensorRT, 200 FPS target), the window's own picture → the screen, mean in nits:
+
+| 0.002–0.005 | 0.01–0.02 | 0.02–0.05 | 0.05–0.1 | 0.5–1 | 10–50 | 200–400 |
+|---|---|---|---|---|---|---|
+| 0.0032 → 0.0031 | 0.0145 → 0.0145 | 0.0336 → 0.0335 | 0.0732 → 0.0731 | 0.744 → 0.743 | 23.14 → 23.12 | 303.2 → 302.9 |
+
+- No shadow turned black. In a dark scene of this video 28 % of the channel values lay between 0 and 0.038 nits; the old way left none of them.
+- Tolerance: half a step of 10-bit PQ, which is 6 % at 0.005 nits, 2 % at 0.1 and 0.5 % from 10 nits up. Unit tests hold it from 0 to 10,000 nits.
+- SDR content is unchanged, on the HDR desktop and on an SDR display: every brightness on the screen is the window's own, within 0.2 %.
+- The card needs 0.11 ms more per shown picture and 0.04 ms more per captured frame at 3440 × 1440. A 24 FPS test window ran at 200 of 200 FPS with no late frame. The 60 FPS video above showed 167 to 200 FPS.
 
 ## Limits
 
