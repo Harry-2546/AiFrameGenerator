@@ -64,7 +64,7 @@ On an RTX 2080 SUPER with a 3440 × 1440, 200 Hz display, RIFE 4.6 and TensorRT:
 
 A film in a browser ran at 200 FPS for three minutes with an average of 199. See [the measurements](docs/advanced-frame-generation.md), [TensorRT against DirectML](docs/tensorrt-benchmark.md) and [the model comparison](docs/store-readiness.md#models).
 
-Results from other graphics cards are collected with the Benchmark button. With TensorRT an in-between frame takes 1.3 ms on an RTX 5090, 1.4 ms on an RTX 5080, 3.0 ms on an RTX 2080 SUPER and 4.0 ms on an RTX 3060: see [the benchmark results](docs/benchmarks.md) and the [shared results](https://github.com/bozsi-debug/AiFrameGenerator/issues?q=label%3Abenchmark).
+Results from other graphics cards are collected with the Benchmark button. With TensorRT an in-between frame takes 1.3 ms on an RTX 5090, 1.4 ms on an RTX 5080, 3.0 ms on an RTX 2080 SUPER, 4.0 ms on an RTX 3060 and 5.6 ms on an RTX 3050 laptop: see [the benchmark results](docs/benchmarks.md) and the [shared results](https://github.com/bozsi-debug/AiFrameGenerator/issues?q=label%3Abenchmark).
 
 ## Known limits
 
